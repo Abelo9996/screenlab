@@ -30,6 +30,26 @@ async function check(req, name) {
 }
 try {
   const initial = await check({ op: 'open', flow: {} }, 'open');
+  if (platform === 'ios') {
+    const samples = [];
+    for (let i = 0; i < 5; i++) {
+      const start = performance.now();
+      const {
+        cards: [card],
+      } = await lab.run({ op: 'refresh', detail: 'image', target: 'ios' });
+      const ms = Math.round(performance.now() - start);
+      assert.ifError(card.error || card.refreshError);
+      assert.ok(card.image && !card.tree && card.scale > 0);
+      samples.push({ ms, source: card.captureSource });
+    }
+    console.log('Warm iOS capture samples', JSON.stringify(samples));
+    const {
+      cards: [small],
+    } = await lab.run({ op: 'state', detail: 'image', frame: { width: initial.width } });
+    assert.equal(small.width, initial.width);
+    assert.equal(small.scale, 1);
+    assert.equal(Buffer.from(small.image, 'base64').readUInt32BE(16), initial.width);
+  }
   const result = await check({ op: 'act', step: { action: 'click', text: from } }, 'click');
   const end = await check({ op: 'act', step: { action: 'expect', text: to } }, 'verified');
   assert.ok(initial.image !== end.image);

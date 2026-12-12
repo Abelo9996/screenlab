@@ -332,3 +332,78 @@ test('a visible iOS label alone cannot satisfy a field value expectation', async
   await interact(bridge, { action: 'expect', text: 'Name', value: 'Ada' });
   assert.equal(reads, 2);
 });
+
+test('expect returns the exact matched WebKit tree and the next refresh reads again', async (t) => {
+  const { lab, device } = simulated(t);
+  let snapshot = 0;
+  device.axe = async (...args) => {
+    if (args[0] === 'displays') return '402 × 874 pt';
+    if (args.includes('--web'))
+      return JSON.stringify({
+        data: { capture: { targets: ['w1|tap|button|Continue|' + ++snapshot] } },
+      });
+    return '[]';
+  };
+  await lab.run({ op: 'open', flow: {} });
+  const state = await lab.run({
+    op: 'act',
+    step: { action: 'expect', target: 'ios', text: 'Continue' },
+  });
+  assert.equal(snapshot, 2);
+  assert.match(state.cards[0].tree, /"value":"2"/);
+  const next = await lab.run({ op: 'refresh', target: 'ios' });
+  assert.match(next.cards[0].tree, /"value":"3"/);
+});
+
+test('an unreadable AXe frame falls back to simctl without repeating input', async (t) => {
+  const { lab, device, calls } = simulated(t);
+  device.axe.reader = {
+    async screenshot(file) {
+      await writeFile(file, 'invalid');
+      return true;
+    },
+    close() {},
+  };
+  const state = await lab.run({ op: 'open', flow: {} });
+  assert.equal(state.cards[0].captureSource, 'simctl');
+  assert.ok(state.cards[0].image);
+  assert.equal(calls.filter((c) => c[0] === 'launch').length, 1);
+});
+
+test('replace only a confirmed zero-event iOS refusal at the reviewed revision without relaunch', async (t) => {
+  for (const refused of [true, false]) {
+    const { lab, device, calls } = simulated(t);
+    await lab.run({ op: 'open', flow: {} });
+    const input = device.act.bind(device);
+    device.act = async (step) => {
+      if (step.action === 'click') throw Object.assign(Error('AXe targetCovered'), { refused });
+      return input(step);
+    };
+    const click = { action: 'click', text: 'Join', target: 'ios' };
+    const state = await lab.run({ op: 'act', step: click });
+    assert.equal(!!state.history.at(-1).events[0].refused, refused);
+    const tap = { action: 'tap', target: 'ios', x: 110, y: 220 };
+    const replace = (step = tap, revision = lab.revision) =>
+      lab.run({ op: 'act', step, replaceRefused: revision });
+    await assert.rejects(replace(tap, state.revision - 1), /current revision/);
+    await assert.rejects(replace({ ...tap, x: 402 }), /inside the screen/);
+    await assert.rejects(replace(click), /inside the screen/);
+    assert.deepEqual(lab.flow.steps, [click]);
+    assert.equal(calls.filter((c) => c[0] === 'tap').length, 0);
+    if (!refused) {
+      await assert.rejects(replace(), /zero events/);
+      continue;
+    }
+    await lab.run({ op: 'refresh', detail: 'image' });
+    const fixed = await replace();
+    assert.ifError(fixed.cards[0].error);
+    assert.deepEqual(fixed.history.at(-1).replacedRefusal, { step: click, error: 'AXe targetCovered' });
+    assert.deepEqual(fixed.flow.steps, [tap]);
+    await assert.rejects(replace(), /zero events/);
+    assert.equal(calls.filter((c) => c[0] === 'tap').length, 1);
+    assert.equal(calls.filter((c) => c[0] === 'launch').length, 1);
+    const replay = await lab.run({ op: 'replay' });
+    assert.ifError(replay.cards[0].error);
+    assert.equal(calls.filter((c) => c[0] === 'tap').length, 2);
+  }
+});

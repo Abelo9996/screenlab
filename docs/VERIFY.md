@@ -20,9 +20,15 @@ On an [Android 14 emulator](https://github.com/Abelo9996/screenlab/actions/runs/
 
 On the [iOS Simulator](https://github.com/Abelo9996/screenlab/actions/runs/48947640834/job/150547139153), Screenlab built and installed a Capacitor app, loaded the local form, tapped the field, typed Ada, verified the field value, tapped Join, verified Welcome and swiped. The same sequence passed replay. The server exited cleanly and the simulator reached Shutdown.
 
-**Open failure** — The separate label-driven click on Join was refused as covered by AXe. The hybrid job remains red. Check the latest screenshot and dismiss anything obscuring the button before deciding whether to tap. Screenlab does not substitute a coordinate tap for a refused label action. One earlier run also observed a type command that completed without updating the field. [Check values before submitting](AGENTS.md#drive-a-running-lab-from-the-shell).
+**Open failure** — The separate label-driven click on Join was refused as covered by AXe. [A second run](https://github.com/Abelo9996/screenlab/actions/runs/48950525065/job/150556372486) confirmed zero events on both attempts after a fresh label lookup. The coordinate journey, replay and shutdown passed again. The hybrid job remains red. Check the latest screenshot and dismiss anything obscuring the button before deciding whether to tap. Screenlab never automatically substitutes a coordinate tap. [Explicit replacement after visual review](AGENTS.md#recover-a-refused-ios-click) is covered by a local regression test, not this simulator run. One earlier run also observed a type command that completed without updating the field. [Check values before submitting](AGENTS.md#drive-a-running-lab-from-the-shell).
 
 ## iOS capture latency
+
+With a persistent AXe reader, the [Capacitor run](https://github.com/Abelo9996/screenlab/actions/runs/48950525065/job/150556372486) returned **81, 61 and 59 ms** for image-only refreshes and **1,187 ms** with a tree over loopback. Cold capture took 33 seconds. These are single-machine results from the run with the separate failed label click above. They measure refresh, not action latency or live video frame rate.
+
+The [Settings check](https://github.com/Abelo9996/screenlab/actions/runs/48950789555/job/150557241550) measured 235, 390, 1,913, 507 and 277 ms in process on a separate single machine. All five came from AXe. Resizing to one pixel per point, opening General, finding About and streaming alongside Chromium passed. The overall job failed because a separate setup probe ran before accessibility was ready. One refresh exceeded one second even with the reader running.
+
+### Earlier measurements
 
 Warm refresh times in milliseconds on disposable hosted macOS runners. Each row is a single-machine observation. The [check](../checks/hybrid.mjs) measures the loopback request and response, excluding CLI startup and file export. These are measurements during development, with different revisions and runner loads.
 
@@ -33,7 +39,7 @@ Warm refresh times in milliseconds on disposable hosted macOS runners. Each row 
 | [Missing input](https://github.com/Abelo9996/screenlab/actions/runs/48946770916/job/150544345695) | 3305 | 503 | 1352 | 2616 |
 | [Verified shutdown](https://github.com/Abelo9996/screenlab/actions/runs/48947640834/job/150547139153) | 2276 | 1227 | 911 | 4543 |
 
-Seven of twelve image-only refreshes finished under one second. The median was 838 ms. Cold capture alone took 87 seconds on the first runner. Use **Stream iOS** to follow visual changes between actions and request a full refresh for current labels.
+In the four runs above, seven of twelve image-only refreshes finished under one second. The median was 838 ms. Cold capture alone took 87 seconds on the first runner. Use **Stream iOS** to follow visual changes between actions and request a full refresh for current labels.
 
 ## A CSS change without losing the current screen
 

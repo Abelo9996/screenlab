@@ -53,13 +53,13 @@ async function main() {
     );
   if (v.help && p[0] === 'send')
     return console.log(`screenlab send '<JSON>' [--port 4179] [--out directory]
-Ops: state [refresh], refresh [target], open (flow), act (step), scan (scan), replay (repeats side effects).
+Ops: state [refresh], refresh [target], open (flow), act (step, optional replaceRefused revision for a rejected iOS click), scan (scan), replay (repeats side effects).
 Evidence: screen filters details. detail = full | tree | image | summary. Use --out to save images.
-frame = {"format":"jpeg","width":400} shrinks returned images; card.scale follows the new width.
+frame = {"format":"jpeg","width":400} sets image pixels. AXe tap coordinates remain in points.
 Actions: ${actions.join(', ')}. Use step.target to scope actions.
 screenlab send '{"op":"state","refresh":true,"detail":"tree","screen":"ios"}'
 screenlab send '{"op":"refresh","target":"ios","detail":"image"}' --out frames
-screenlab send '{"op":"refresh","target":"ios","detail":"image","frame":{"format":"jpeg","width":400}}'
+screenlab send '{"op":"refresh","target":"ios","detail":"image","frame":{"format":"jpeg","width":400}}' --out frames
 screenlab send '{"op":"act","step":{"action":"tap","text":"Continue"}}'
 screenlab send '{"op":"act","step":{"target":"ios","action":"tap","x":120,"y":210}}'
 screenlab send '{"op":"act","step":{"target":"ios","action":"type","value":"Ada"}}'

@@ -39,9 +39,18 @@ jobs:
         run: |
           id="$TEST_DEVICE"
           xcrun simctl launch "$id" com.apple.Preferences
-          sleep 12
           axe displays --udid "$id"
-          axe describe-ui --minimal-keys --udid "$id" > "$RUNNER_TEMP/tree"
+          for attempt in 1 2 3 4; do
+            if axe describe-ui --minimal-keys --udid "$id" > "$RUNNER_TEMP/tree" 2> "$RUNNER_TEMP/tree-error"; then
+              break
+            fi
+            cat "$RUNNER_TEMP/tree-error" >&2
+            if [ "$attempt" = 4 ] || ! grep -qi 'No translation object' "$RUNNER_TEMP/tree-error"; then
+              exit 1
+            fi
+            echo 'Waiting for Settings accessibility…'
+            sleep "$attempt"
+          done
           head -c 1400 "$RUNNER_TEMP/tree"
       - name: Read, tap and check General
         if: always() && env.TEST_DEVICE != ''

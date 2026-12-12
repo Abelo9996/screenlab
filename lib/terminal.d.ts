@@ -42,9 +42,13 @@ export type Step = { target?: string } & (
 );
 export type Scan = { target: string; from?: number; to?: number; step?: number };
 export type Journey = { url?: string; screens?: Viewport[]; steps?: Step[]; scan?: Scan };
-export type Command = { detail?: 'full' | 'tree' | 'image' | 'summary'; screen?: string } & (
+export type Command = {
+  frame?: { format?: 'png' | 'jpeg'; width?: number };
+  detail?: 'full' | 'tree' | 'image' | 'summary';
+  screen?: string;
+} & (
   | { op: 'open'; flow: Journey }
-  | { op: 'act'; step: Step }
+  | { op: 'act'; step: Step; replaceRefused?: number }
   | { op: 'scan'; scan: Scan }
   | { op: 'refresh'; target?: string }
   | { op: 'state'; refresh?: boolean }
@@ -81,14 +85,24 @@ export interface Capture {
   url?: string;
   width?: number;
   height?: number;
-  /** Base64 PNG. May be absent on device or navigation failure. */
+  imageType?: 'image/png' | 'image/jpeg';
+  imageWidth?: number;
+  imageHeight?: number;
+  captureSource?: 'axe' | 'simctl';
+  /** Base64 image (PNG by default). May be absent on device or navigation failure. */
   image?: string;
   tree?: string;
   logs?: string[];
   metrics?: Measurement;
 }
 type Edge = { last: number; first: number; overflow: boolean };
-type Outcome = { id: string; error?: string; overflow?: number; controlHints?: number };
+type Outcome = {
+  refused?: boolean;
+  id: string;
+  error?: string;
+  overflow?: number;
+  controlHints?: number;
+};
 type Summary = { screens: Outcome[]; overflowingWidths?: number[]; transitions?: Edge[] };
 export interface Poll {
   revision: number;
@@ -102,7 +116,11 @@ export interface State extends Poll {
   flow?: Journey;
   cards: Capture[];
   native: Array<{ id: string; app: string; preview?: boolean }>;
-  history: Array<{ action: Step['action'] | 'open'; events: Outcome[] }>;
+  history: Array<{
+    action: Step['action'] | 'open';
+    events: Outcome[];
+    replacedRefusal?: { step: Step; error: string };
+  }>;
   scan?: {
     id: string;
     from: number;

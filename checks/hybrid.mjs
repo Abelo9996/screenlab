@@ -41,9 +41,12 @@ async function check(input) {
     Date.now() - t,
     'ms',
     card.timings,
+    card.captureSource,
     card.warning,
     card.tree?.slice(0, 500),
   );
+  if (card.error || card.refreshError)
+    console.log('Failed action:', input.step?.action, card.error || card.refreshError);
   assert.ifError(card.error || card.refreshError);
   assert.ok(card.image);
   return card;
@@ -90,6 +93,7 @@ try {
     await check({ op: 'open', flow: { steps: [] } });
     // Reset the page. Opening an already foregrounded app preserves its state.
     await check({ op: 'replay' });
+    await act({ action: 'expect', text: 'Join' });
     await act({ action: 'click', text: 'Join' });
     await act({ action: 'expect', text: 'Missing' });
   } finally {
