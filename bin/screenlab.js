@@ -56,10 +56,12 @@ async function main() {
     );
   if (v.help && p[0] === 'send')
     return console.log(`screenlab send '<JSON>' [--port 4179] [--out directory]
-Ops: state [refresh], refresh [target], open (flow, optional relaunch), rect (android target, CSS selector), recover (target, mode drop or retry, revision), act (step, optional replaceRefused revision for a rejected iOS click), scan (scan), replay (repeats side effects).
-Evidence: screen filters details. detail = full | tree | image | summary. Use --out to save images.
+Ops: pause (target, paused), state [refresh], refresh [target], open (flow, optional relaunch), rect (android target, CSS selector), recover (target, mode drop or retry, revision), act (step, optional replaceRefused revision for a rejected iOS click), scan (scan), replay (repeats side effects).
+Evidence: screen filters details. detail = full | tree | image | summary | light. Use --out to save images.
 frame = {"format":"jpeg","width":400} sets image pixels. AXe tap coordinates remain in points.
-Actions: ${actions.join(', ')}. Use step.target to scope actions.
+Actions: ${actions.join(', ')}. Use step.target for one screen or "web" for all browser widths.
+screenlab send '{"op":"pause","target":"android","paused":true}'
+screenlab send '{"op":"act","detail":"light","step":{"action":"tap","target":"ios","unit":"fraction","x":0.5,"y":0.75}}'
 screenlab send '{"op":"state","refresh":true,"detail":"tree","screen":"ios"}'
 screenlab send '{"op":"refresh","target":"ios","detail":"image"}' --out frames
 screenlab send '{"op":"refresh","target":"ios","detail":"image","frame":{"format":"jpeg","width":400}}' --out frames
@@ -70,6 +72,7 @@ screenlab send '{"op":"act","step":{"target":"ios","action":"swipe","x":180,"y":
 AXe uses points. Divide screenshot pixels by card.scale. See docs/AGENTS.md for action fields.`);
   if (v.help && p[0] === 'dev')
     return console.log(`screenlab dev [web|ios|android] ... [--min-target 44] [--port 4179] [--headless] [--max-steps 60]
+Use --journey file.json for custom screens. Connect with screenlab dev web --live-url URL.
 Combine with screenlab dev ios android web --live-url http://127.0.0.1:5173. Devices start sequentially.
 Run from the project root. Use --app ID for an installed app or --install PATH for a Simulator .app or APK.
 iOS: --scheme NAME, --preview (view only), --live-url http://127.0.0.1:5173 (temporary Capacitor build).
@@ -81,7 +84,9 @@ screenlab --version
 screenlab stop [--port 4179] [--keep-device | --shutdown-android]
 screenlab doctor [--json]
 screenlab agent claude|codex [--fix] [--port 4179]
-screenlab dev [web|ios|android] [--app ID] [--install PATH] [--preview] [--headless]
+screenlab dev [web|ios|android] ... [--app ID] [--install PATH] [--preview] [--headless]
+screenlab dev ios android web --live-url URL [--journey file.json] [--max-steps 400]
+screenlab dev web --live-url URL
 screenlab boot ios|android
 screenlab devices [--json]
 screenlab run [URL] [--journey file.json] [--out directory] [--strict]
@@ -191,8 +196,13 @@ Add --native ios-axe:UDID:bundle.id (interactive), --native ios-preview:UDID:bun
         c.file = join(dir, c.id + (c.imageType === 'image/jpeg' ? '.jpg' : '.png'));
         await writeFile(c.file, Buffer.from(c.image, 'base64'), { mode: 0o600 });
       }
-      if (c.error || c.refreshError) console.error(c.id + ': ' + (c.refreshError || c.error));
+      const event = state.operation?.events.find((e) => e.id === c.id);
+      const current = !state.operation || event?.error;
+      if (event?.changeWarning) console.error(c.id + ': ' + event.changeWarning);
+      if (current && (c.error || c.refreshError))
+        console.error(c.id + ': ' + (c.refreshError || c.error));
       if (
+        current &&
         c.error &&
         !c.captureFailed &&
         !c.launchFailed &&
@@ -214,8 +224,10 @@ Add --native ios-axe:UDID:bundle.id (interactive), --native ios-preview:UDID:bun
     }
     console.log(json);
     if (
-      state.cards.some((c) => c.error || c.refreshError) ||
-      state.history.some((h) => h.events.some((e) => e.error))
+      state.operation
+        ? state.operation.events.some((e) => e.error)
+        : state.cards.some((c) => c.error || c.refreshError) ||
+          state.history.some((h) => h.events.some((e) => e.error))
     )
       process.exitCode = 1;
     else if (

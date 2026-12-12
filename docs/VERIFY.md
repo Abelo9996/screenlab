@@ -26,6 +26,14 @@ The [independent scenario run](https://github.com/Abelo9996/screenlab/actions/ru
 
 **Open failures** — AXe refused both label fill and click as covered. Both click attempts reported zero input events. The job remains red. The opt-in cursor fallback only covers a missing software keyboard after a field tap. It cannot help when AXe refuses the tap itself. [Explicit replacement after visual review](AGENTS.md#recover-a-refused-ios-click) is covered by local tests. For a failed fill, drop the failed step, tap a verified point and check focus before typing. A [separate run](https://github.com/Abelo9996/screenlab/actions/runs/48957208760/job/150577890980) observed a coordinate type command that left the field unchanged. Verify the field value before submitting.
 
+### Input feedback and field replacement
+
+The [Android emulator check](https://github.com/Abelo9996/screenlab/actions/runs/49038404876/job/150840896912) selected the second of two buttons named Plan using role and index, verified the changed label and checked that the other button did not receive the click. It also verified a fixed button after a swipe and refresh.
+
+The [iOS simulator check](https://github.com/Abelo9996/screenlab/actions/runs/49037882310/job/150836980542) filled a field at a reviewed point, selected the existing text with `clear:true`, verified its exact replacement and checked the resulting screen after a click. Recovery, coordinate replay and shutdown passed. The job remains red because both direct WebKit label actions returned `targetCovered`. Screenlab does not infer a safe tap from a refused action. See [shared journey controls](AGENTS.md#scope-a-shared-journey).
+
+These checks used separate hosted machines. They do not measure the load of running both virtual devices on one host. A change in a frame alone cannot establish that the intended control received input.
+
 ## iOS capture latency
 
 With a persistent AXe reader, the [Capacitor run](https://github.com/Abelo9996/screenlab/actions/runs/48950525065/job/150556372486) returned **81, 61 and 59 ms** for image-only refreshes and **1,187 ms** with a tree over loopback. Cold capture took 33 seconds. These are single-machine results from the run with the separate failed label click above. They measure refresh, not action latency or live video frame rate.

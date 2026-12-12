@@ -35,7 +35,7 @@ test('the first MCP call owns a lab, other clients can attach without shutting i
     return client;
   }
   const owner = await connect();
-  assert.equal((await owner.listTools()).tools.length, 7);
+  assert.equal((await owner.listTools()).tools.length, 8);
   await assert.rejects(send(port, { op: 'poll' }));
   const state = async (c) => {
     const r = await c.callTool({ name: 'screenlab_state', arguments: { detail: 'summary' } });
@@ -47,6 +47,7 @@ test('the first MCP call owns a lab, other clients can attach without shutting i
   assert.equal((await send(port, { op: 'poll' })).lastTool.op, 'state');
   const status = await checkMcp(port);
   assert.equal(status.lastMcpCall.op, 'state');
+  assert.ok(status.tools.includes('screenlab_pause'));
   assert.ok(status.tools.includes('screenlab_recover') && status.tools.includes('screenlab_rect'));
   const guest = await connect();
   assert.equal((await state(guest)).workspace, first.workspace);

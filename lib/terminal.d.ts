@@ -1,7 +1,14 @@
 export type Engine = 'chromium' | 'firefox' | 'webkit';
 export type Viewport = { id: string; width: number; height: number };
 type Locator = { text: string; labels?: Record<string, string>; role?: string } | { selector: string };
-export type Step = { target?: string } & (
+export type Step = {
+  target?: string;
+  unit?: 'fraction';
+  clear?: boolean;
+  index?: number;
+  iosPoint?: { x: number; y: number };
+  exclude?: Array<'ios' | 'android'>;
+} & (
   | ({ action: 'click' } & Locator)
   | ({ action: 'expect'; value?: string } & Locator)
   | ({ action: 'fill'; value: string; cursorFallback?: boolean } & Locator)
@@ -50,9 +57,10 @@ export type Journey = {
 };
 export type Command = {
   frame?: { format?: 'png' | 'jpeg'; width?: number };
-  detail?: 'full' | 'tree' | 'image' | 'summary';
+  detail?: 'full' | 'tree' | 'image' | 'summary' | 'light';
   screen?: string;
 } & (
+  | { op: 'pause'; target: 'ios' | 'android'; paused: boolean }
   | { op: 'open'; flow: Journey; relaunch?: boolean }
   | { op: 'recover'; target: string; mode: 'drop' | 'retry'; revision: number }
   | { op: 'act'; step: Step; replaceRefused?: number }
@@ -64,6 +72,9 @@ export type Command = {
 );
 
 export interface Measurement {
+  frameScope?: 'viewport';
+  offscreen?: number;
+  framesNote?: string;
   minimum?: number;
   frames?: Array<{
     element: string;
@@ -96,6 +107,11 @@ export interface Measurement {
   suspects: Array<{ selector: string; overflow: number; top: number }>;
 }
 export interface Capture {
+  coordinateUnit?: 'points' | 'pixels' | 'css-pixels';
+  paused?: boolean;
+  changed?: boolean;
+  changeWarning?: string;
+  errorInfo?: { step: number; target: string; cause: string; action: string; detail: string };
   id: string;
   error?: string;
   runtime?: string;
@@ -107,6 +123,7 @@ export interface Capture {
   warning?: string;
   captureFailed?: boolean;
   refreshError?: string;
+  refreshErrorInfo?: Capture['errorInfo'];
   title?: string;
   url?: string;
   width?: number;
@@ -131,6 +148,11 @@ export interface Capture {
 }
 type Edge = { last: number; first: number; overflow: boolean };
 type Outcome = {
+  blockedBy?: number;
+  paused?: boolean;
+  changed?: boolean;
+  changeWarning?: string;
+  cause?: string;
   refused?: boolean;
   id: string;
   error?: string;
@@ -144,6 +166,8 @@ export interface Poll {
   phase?: string;
 }
 export interface State extends Poll {
+  paused?: string[];
+  operation?: { op: 'act' | 'pause' | 'refresh' | 'recover'; step: number; events: Outcome[] };
   rect?: { x: number; y: number; width: number; height: number; units: 'CSS pixels' };
   busy: boolean;
   maxSteps: number;

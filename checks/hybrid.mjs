@@ -102,6 +102,17 @@ try {
       console.log('Dropped a failed iOS assertion without restarting');
       await act({ action: 'expect', text: 'Name' });
     });
+    await scenario('shared step with reviewed iOS points and replacement text', async () => {
+      const iosPoint = { x: 110, y: 150 };
+      await act({ action: 'fill', text: 'Name', iosPoint, value: 'Test' });
+      await act({ action: 'expect', text: 'Name', value: 'Test' });
+      await act({ action: 'fill', text: 'Name', iosPoint, value: 'Ada', clear: true });
+      await act({ action: 'expect', text: 'Name', value: 'Ada' });
+      const clicked = await act({ action: 'click', text: 'Join', iosPoint: { x: 110, y: 220 } });
+      assert.equal(clicked.coordinateUnit, 'points');
+      assert.equal(clicked.changed, true);
+      await act({ action: 'expect', text: 'Welcome' });
+    });
     await scenario('label fill and value', async () => {
       await act({ action: 'fill', text: 'Name', value: 'Ada', cursorFallback: true });
       await act({ action: 'expect', text: 'Name', value: 'Ada' });

@@ -43,6 +43,12 @@ try {
     assert.ifError(next.error || next.refreshError);
     return next;
   };
+  const second = await drive({ action: 'click', text: 'Plan', role: 'button', index: 1 });
+  assert.match(second.tree, /Second/);
+  assert.doesNotMatch(second.tree, /Wrong/);
+  assert.equal(second.changed, true);
+  assert.equal(second.coordinateUnit, 'pixels');
+  console.log('Verified repeated Android label and changed signal');
   await drive({
     action: 'swipe',
     x,

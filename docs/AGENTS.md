@@ -22,6 +22,26 @@ The CLI uses the same step and evidence fields as MCP. Use `op` with `open` and 
 - `type` sends `value` to the focused field. Native `key` accepts `return` or `delete`. On iOS, back is a left-edge gesture and depends on app navigation. Home leaves the app. Use `wait` with `ms` or use `value:"stable"` on AXe for matching frames within five seconds. Animations or a blinking cursor can prevent a stable frame.
 - `--max-steps 200` on the workspace or batch command raises the default 60-step limit. Maximum 1,000 steps, subject to the request body limit. Use test credentials only. Reports and journeys can contain everything typed. An errored card prints its target on stderr and exits nonzero even when a report was written.
 
+## Scope a shared journey
+
+Running both virtual devices can overload a laptop. Start with web or one native target. `screenlab doctor` explains the tradeoff. For all targets, run `screenlab dev ios android web --live-url http://127.0.0.1:5173 --journey screens.json --max-steps 400`. To attach just the browser to an existing server use `screenlab dev web --live-url http://127.0.0.1:5173`.
+
+```sh
+screenlab send '{"op":"pause","target":"android","paused":true}'
+screenlab send '{"op":"act","detail":"light","step":{"target":"web","action":"click","text":"Next"}}'
+screenlab send '{"op":"refresh","target":"web","detail":"tree"}'
+screenlab send '{"op":"pause","target":"android","paused":false}'
+screenlab send '{"op":"refresh","target":"android","detail":"image"}' --out review
+```
+
+- `web` selects every browser width. A single screen ID targets just that card. Pause stops Screenlab input, streaming and refreshes for the named native target. Cached cards are marked `paused`. Broadcast steps record excluded targets for replay. Resume before opening or replaying. Pause leaves the OS running. Stop the session and restart with fewer devices to release their resources.
+- `detail:"light"` on act and refresh omits images, trees and layout metrics from the reply. It uses a screenshot for comparison and skips the post-action native tree. Label actions may still need a lookup. Check `operation.events` for the current action. `changed:false` means no visible change from the previous capture. A focus change, clock or animation can also change an image. Verify the expected outcome before advancing. Avoid automatically retrying a tap.
+- A failed card retains `errorInfo.step` (launch is zero), `target`, `cause`, `action` and bounded, ANSI-stripped `detail`. Use `error` for the short message. For actions, the CLI exit status and MCP error indicator reflect that action's events. State and report history retain earlier failures.
+- `coordinateUnit` is `points` for AXe, `pixels` for Android and `css-pixels` for browser targets. For tap, drag and swipe use `unit:"fraction"` with coordinates from 0 to 1. Replay resolves them on the current grid. Example step: `{"action":"tap","target":"ios","unit":"fraction","x":0.5,"y":0.75}`.
+- Android label actions accept the tree's exact `role` and zero-based `index` among enabled matches. For example, `{"action":"click","target":"android","text":"Plan","role":"button","index":1}` chooses the second matching button. Verify the tree first.
+- On iOS add `clear:true` to fill or cursor type to select all before replacement. Verify the value. For WebKit labels refused by AXe, first inspect the image. A shared step can specify a reviewed `iosPoint` in points, for example `{"action":"fill","text":"Name","value":"Ada","clear":true,"iosPoint":{"x":110,"y":150}}`. Only the iOS leg uses the point, after checking the label is visible. The point may become stale if layout changes. There is no automatic second tap after a refused label or partial input. Use disposable test data.
+- Web `metrics.frames` describes eligible viewport controls. Check `frameScope`, `offscreen` and `framesNote` when no frames appear. Inert subtrees are excluded from matching and geometry hints.
+
 ## Recover without restarting
 
 A failed interaction pauses that screen. Inspect its image and read the latest top-level `revision`. For example, if the revision is 17, choose **one** command below.
@@ -85,6 +105,7 @@ The server attaches to the same local workspace as the browser. Pass the same `-
 | screenlab_state | `{}` |
 | screenlab_act | `{"step":{"action":"click","text":"Get started"}}` |
 | screenlab_recover | `{"target":"ios","mode":"drop","revision":17}` |
+| screenlab_pause | `{"target":"android","paused":true}` |
 | screenlab_rect | `{"target":"android","selector":"main button"}` |
 | screenlab_scan | `{"scan":{"target":"phone","from":320,"to":480,"step":16}}` |
 | screenlab_replay | `{"confirm":true}` |

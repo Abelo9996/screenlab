@@ -96,7 +96,7 @@ test('MCP and dashboard share a journey, locate both boundaries, then verify a r
     assert.equal(result.content[2].mimeType, 'image/png');
     return JSON.parse(result.content[0].text);
   };
-  assert.equal((await client.listTools()).tools.length, 7);
+  assert.equal((await client.listTools()).tools.length, 8);
   const flow = {
     url: 'http://127.0.0.1:' + site.address().port,
     screens: [{ id: 'phone', width: 390, height: 844 }],
