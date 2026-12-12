@@ -319,13 +319,26 @@ function card(c) {
         }),
       );
     const more = el('details');
-    more.append(el('summary', 'Details'), el('pre', String(c.refreshError || f.raw || '').replace(/\x1b\[[0-9;]*m|\[\d+m/g, '')));
+    more.append(
+      el('summary', 'Details'),
+      el('pre', String(c.refreshErrorInfo?.detail || c.errorInfo?.detail || c.refreshError || f.raw || '').replace(/\x1b\[[0-9;]*m|\[\d+m/g, '')),
+    );
     if (stepFailure) more.append(button('Skip this step on ' + c.id, () => recover('drop')));
     actions.append(more);
     problem.append(actions);
     frame.append(problem);
   }
+  if (c.paused) {
+    box.classList.add('paused');
+    const note = el('div', null, 'problem recovery');
+    note.append(el('strong', 'Paused. Screenlab is not reading or driving this device.'));
+    frame.append(note);
+  }
   const bar = el('div', null, 'bar');
+  if (state.native.some((n) => n.id === c.id))
+    bar.append(
+      button(c.paused ? 'Resume' : 'Pause', () => run({ op: 'pause', target: c.id, paused: !c.paused })),
+    );
   bar.append(
     el('span', c.width ? c.width + ' × ' + c.height : 'No image', 'dims'),
     button(baseline ? 'Compare' : 'Inspect', () => inspect(c)),
@@ -543,8 +556,9 @@ function render(data) {
   const rows = data.history.map(({ events }, i) => {
     const s = data.flow?.steps[i - 1];
     const failed = events.filter((e) => e.error);
-    const row = el('li', null, 'row' + (failed.length ? ' failed' : ''));
-    row.append(el('span', failed.length ? '×' : '✓', 'mark'), document.createTextNode(describe(s, data.flow)));
+    const still = events.filter((e) => !e.error && e.changeWarning);
+    const row = el('li', null, 'row' + (failed.length ? ' failed' : still.length ? ' unsure' : ''));
+    row.append(el('span', failed.length ? '×' : still.length ? '?' : '✓', 'mark'), document.createTextNode(describe(s, data.flow)));
     const names = (list) => list.map((e) => e.id).join(', ');
     const passed = events.filter((e) => !e.error);
     row.append(
@@ -556,6 +570,8 @@ function render(data) {
         'note',
       ),
     );
+    if (still.length)
+      row.append(el('span', 'Nothing changed on ' + names(still) + '. Check the screen before going on.', 'note'));
     if (i && i === data.history.length - 1 && failed.length) {
       const fix = el('div', null, 'fix');
       fix.append(

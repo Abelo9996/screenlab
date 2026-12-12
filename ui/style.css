@@ -502,6 +502,12 @@ img.interactive {
   text-align: center;
   color: var(--accent);
 }
+.row.unsure .mark {
+  color: var(--busy);
+}
+.card.paused img {
+  opacity: 0.35;
+}
 .row.failed .mark {
   color: var(--bad);
 }
