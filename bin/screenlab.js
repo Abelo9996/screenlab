@@ -9,6 +9,7 @@ async function main() {
   const { values: v, positionals: p } = parseArgs({
     allowPositionals: true,
     options: {
+      json: { type: 'boolean' },
       watch: { type: 'boolean' },
       target: { type: 'string' },
       color: { type: 'boolean' },
@@ -23,6 +24,7 @@ async function main() {
   });
   if (v.help) {
     console.log(`screenlab [URL] [--port 4179] [--engine chromium|firefox|webkit]
+screenlab devices [--json]
 screenlab run [URL] [--journey file.json] [--out directory] [--strict]
 screenlab send '{"op":"state"}' [--out directory]
 screenlab view [--watch] [--target phone] [--color] [--port 4179]
@@ -31,12 +33,19 @@ screenlab mcp [--port 4179]
 Add --native ios:UDID:bundle.id or --native android:SERIAL:package.name to serve or run.`);
     return;
   }
+  if (p[0] === 'devices') {
+    const { discover, describe } = await import('../lib/devices.js');
+    const report = await discover();
+    console.log(v.json ? JSON.stringify(report, null, 2) : describe(report));
+    return;
+  }
   const port = Number(v.port);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('Invalid port');
   if (p[0] === 'view')
     return (await import('../lib/terminal.js')).view({
       port,
       target: v.target,
+      json: { type: 'boolean' },
       watch: v.watch,
       color: v.color ?? (!!process.stdout.isTTY && !('NO_COLOR' in process.env)),
     });

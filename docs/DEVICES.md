@@ -2,6 +2,8 @@
 
 The optional native bridge runs [agent-device](https://github.com/callstack/agent-device) locally. Use dedicated, disposable test environments with the app installed. Never use personal devices or production accounts.
 
+Run `node bin/screenlab.js devices` to check the host before connecting. Use `--json` for machine-readable device IDs, connection states and setup hints. This reads the simulator list and runs `adb devices`, which can start the local ADB server. It never boots a simulator or opens an app. A connected transport alone cannot confirm app availability or control. Keep device IDs out of public issue reports.
+
 - For iOS use a macOS host with Xcode, its command line tools and a booted Simulator. Find its UDID with `xcrun simctl list devices booted`.
 - For Android use the Android SDK, an emulator and an authorized ADB connection. Find the serial with `adb devices`.
 

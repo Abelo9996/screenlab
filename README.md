@@ -48,6 +48,8 @@ Each output directory contains PNGs for available captures, a journey file and a
 
 ## Native previews · experimental
 
+Run `node bin/screenlab.js devices` to list simulator states and Android connections. Add `--json` for automation.
+
 [Connect an iOS Simulator or Android emulator](docs/DEVICES.md) with an explicit test app. The browser displays screenshots from the attached device. The host runs the emulator. Native adapters have contract tests only.
 
 ## Limits

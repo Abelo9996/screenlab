@@ -29,6 +29,8 @@ const panel = renderFrame(state, { columns: 80, rows: 24, color: true });
 console.log(panel);
 ```
 
+The package includes TypeScript declarations for the embedded API. Import `type Step`, `type Journey` or `type State` from `screenlab` for typed integrations.
+
 The host owns keyboard input, cursor positioning and refresh timing. Poll `await lab.request({op:'poll'})` and redraw with `await lab.frame(options)` when the revision changes and busy is false. A target ID in options focuses one screen. Screenlab strips terminal control characters from page titles and errors.
 
 To run without a separate Screenlab command, create a workspace inside the host. It listens on a free loopback port and serves the optional browser UI at `lab.url`.
