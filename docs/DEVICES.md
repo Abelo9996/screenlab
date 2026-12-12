@@ -5,7 +5,7 @@
 Run `node bin/screenlab.js devices` to check the host before connecting. Use `--json` for machine-readable device IDs, connection states and setup hints. This reads the simulator list and runs `adb devices`, which can start the local ADB server. It never boots a simulator or opens an app. A connected transport alone cannot confirm app availability or control. Keep device IDs out of public issue reports.
 
 - For iOS use a macOS host with Xcode, its command line tools and a booted Simulator. Find its UDID with `xcrun simctl list devices booted`.
-- For Android use the Android SDK, an emulator and an authorized ADB connection. Find the serial with `adb devices`.
+- For Android use the Android SDK, an emulator and an authorized ADB connection. Find the serial with `adb devices`. `screenlab doctor` looks for the SDK in `ANDROID_HOME`, `~/Library/Android/sdk` and the Homebrew `android-commandlinetools` root, and lists numbered install steps for anything missing. `screenlab setup android` prints those steps; add `--yes` to run them and boot an emulator named Screenlab. The download is several GB. `screenlab stop` shuts down an emulator or simulator the lab booted unless you pass `--keep-device`.
 
 ## Browser setup
 
