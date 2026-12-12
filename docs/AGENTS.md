@@ -13,7 +13,7 @@ screenlab send '{"op":"act","step":{"action":"type","target":"ios","value":"Ada"
 screenlab send '{"op":"act","step":{"action":"swipe","target":"ios","x":180,"y":380,"endX":180,"endY":160,"ms":350}}' --out frames/after
 ```
 
-The CLI uses the same step and evidence fields as MCP. Use `op` with `open` and a `flow`, `state`, `refresh`, `act` and a `step`, `scan` and a `scan`, or `replay`. CLI replay runs immediately. MCP replay requires confirmation. Both can submit forms again. Relaunching an app preserves its stored data.
+The CLI uses the same step and evidence fields as MCP. Use `op` with `open` and a `flow`, `recover`, `rect`, `state`, `refresh`, `act` and a `step`, `scan` and a `scan`, or `replay`. CLI replay runs immediately. MCP replay requires confirmation. Both can submit forms again. Relaunching an app preserves its stored data.
 
 - `state` shows progress in `busy` and `phase`. Add `refresh:true` to recapture. A capture retry preserves the journey. A failed assertion or input remains failed.
 - `detail:"image"` skips native tree collection on refresh and act. Use `--out` to write PNGs. The CLI omits base64 from stdout. Request a fresh tree after an image-only step. The default is full capture. `roundTripMs` covers the local request and response. Native card `timings` reports capture phases in milliseconds. Check `captureSource` for the persistent AXe reader (`axe`) or the independent simulator screenshot (`simctl`). Only observations use that reader. A reader failure never repeats input.
@@ -22,7 +22,36 @@ The CLI uses the same step and evidence fields as MCP. Use `op` with `open` and 
 - `type` sends `value` to the focused field. Native `key` accepts `return` or `delete`. On iOS, back is a left-edge gesture and depends on app navigation. Home leaves the app. Use `wait` with `ms` or use `value:"stable"` on AXe for matching frames within five seconds. Animations or a blinking cursor can prevent a stable frame.
 - `--max-steps 200` on the workspace or batch command raises the default 60-step limit. Maximum 1,000 steps, subject to the request body limit. Use test credentials only. Reports and journeys can contain everything typed. An errored card prints its target on stderr and exits nonzero even when a report was written.
 
+## Recover without restarting
+
+A failed interaction pauses that screen. Inspect its image and read the latest top-level `revision`. For example, if the revision is 17, choose **one** command below.
+
+```sh
+screenlab send '{"op":"recover","mode":"drop","target":"ios","revision":17}'
+screenlab send '{"op":"recover","mode":"retry","target":"ios","revision":17}'
+```
+
+Drop removes that target's failed step and later skipped steps from replay. It cannot undo an action already delivered. Retry sends the failed action again on that screen only. Check for side effects first. Neither option replays sign-in. Successful interactions elsewhere become separate targeted steps, which count toward the journey limit. The report keeps a `recoveries` log. For launch or capture failures use `refresh`.
+
+To restart the iOS process with an empty journey use `screenlab send '{"op":"open","relaunch":true,"flow":{}}'`. This preserves app data. Include the web URL and screens in the new flow if you need them again.
+
+### Match controls across platforms
+
+Web actions try an exact accessible name before exact text. Use `role` or a selector for ambiguous clicks. An expectation needs only one visible match. For different names use one step such as `{"action":"click","text":"Open account","labels":{"ios":"Open"}}`. On iOS a control may be off screen. Drop a failed click, scroll, refresh and inspect the label again.
+
+With a simulator hardware keyboard, an explicitly opted-in `{"action":"fill","target":"ios","text":"Name","value":"Ada","cursorFallback":true}` allows typing at the cursor when AXe says it tapped that field but typed nothing because the keyboard did not appear. Screenlab checks that a unique matching field still has the same role and value. It cannot prove cursor focus. Only use this with disposable data and verify the value with `expect`. For a sensitive field, inspect focus manually before typing. Older Xcode builds can use simctl for appearance and text size. Relaunch if the app caches settings.
+
+### Inspect an Android WebView
+
+```sh
+screenlab send '{"op":"rect","target":"android","selector":"main button","detail":"summary"}'
+```
+
+Enable debugging in the test build. The app needs one debuggable WebView and the selector must match one visible element. The returned `rect` is its CSS border box, in CSS pixels. Android taps use device pixels. This temporary ADB connection only reads geometry and closes after the request. After an Android scroll, a label click compares consecutive target frames and uses the latest matching reference.
+
 ## Launch a connected CLI
+
+Run `screenlab mcp check` to list the tools over stdio and see the last MCP request to the selected port. An available server doesn't guarantee a particular chat has loaded it. For an existing client, run the command printed by `screenlab setup claude` or `screenlab setup codex`, then restart the client. To leave saved settings alone, launch a connected CLI as described below.
 
 From your project with a workspace already running, use `screenlab agent claude` or `screenlab agent codex`. Add `--fix` for a repair prompt. The launcher uses the installed client interactively with its usual permission prompts. Claude receives only this MCP configuration for the session. Codex receives temporary Screenlab overrides. Both commands use existing user credentials and can incur normal model usage. The launcher does not edit client settings.
 
@@ -55,6 +84,8 @@ The server attaches to the same local workspace as the browser. Pass the same `-
 | screenlab_open | `{"flow":{"url":"https://playwright.dev/"}}` |
 | screenlab_state | `{}` |
 | screenlab_act | `{"step":{"action":"click","text":"Get started"}}` |
+| screenlab_recover | `{"target":"ios","mode":"drop","revision":17}` |
+| screenlab_rect | `{"target":"android","selector":"main button"}` |
 | screenlab_scan | `{"scan":{"target":"phone","from":320,"to":480,"step":16}}` |
 | screenlab_replay | `{"confirm":true}` |
 
@@ -93,7 +124,7 @@ A journey accepts `url`, `screens`, `steps` and an optional final `scan`. See [t
 
 ### Recover a refused iOS click
 
-If the **last** history entry has one event with `refused:true`, AXe confirmed that a targeted iOS click sent zero events. Before sending another action, run `screenlab send '{"op":"refresh","target":"ios","detail":"image"}' --out review`. The original error still gives a nonzero exit. Inspect the new screenshot and check for overlays. If the intended control is clearly visible, use its center in points and the response's `revision` to replace the failed step. For example, for revision 17 and a verified center at (110, 220):
+If the failed iOS event has `refused:true`, AXe confirmed zero events. This also works when the same click succeeded on another screen. Before sending another action, run `screenlab send '{"op":"refresh","target":"ios","detail":"image"}' --out review`. The original error still gives a nonzero exit. Inspect the new screenshot and check for overlays. If the intended control is clearly visible, use its center in points and the response's `revision` to replace the failed step. For example, for revision 17 and a verified center at (110, 220):
 
 ```sh
 screenlab send '{"op":"act","replaceRefused":17,"step":{"action":"tap","target":"ios","x":110,"y":220}}'
@@ -101,4 +132,4 @@ screenlab send '{"op":"act","replaceRefused":17,"step":{"action":"tap","target":
 
 MCP `screenlab_act` accepts the same fields without `op`. Confirm the outcome with `expect`. The new history entry keeps `replacedRefusal` for review. Replay uses only the replacement tap. Screenlab rejects stale revisions, out-of-bounds taps and uncertain delivery. A revision tracks Screenlab observations, so check again if the app might have changed independently.
 
-After a failed step, later interactions skip that screen. Repair the cause and replay, or remove the last step and replay from the dashboard. Scan after the last action. A new action clears the scan. In-session replay rechecks previous samples and refines changes. Exported journeys retain scan settings and resample from scratch. Scans allow up to 64 initial intervals and 100 unique samples.
+After a failed step, later interactions skip that screen. Use recovery above or repair the cause and replay from the dashboard. Scan after the last action. A new action clears the scan. In-session replay rechecks previous samples and refines changes. Exported journeys retain scan settings and resample from scratch. Scans allow up to 64 initial intervals and 100 unique samples.

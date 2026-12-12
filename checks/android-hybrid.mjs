@@ -30,7 +30,31 @@ try {
     join(process.env.GITHUB_WORKSPACE, '.screenlab/proof/webview.png'),
     Buffer.from(card.image, 'base64'),
   );
+  assert.match(card.tree, /Join/);
+  const { rect } = await lab.run({ op: 'rect', target: 'android', selector: '#join' });
+  assert.ok(rect.width > 0 && rect.height > 0);
+  console.log('WebView button rect', rect);
   console.log('Android WebView snapshot', card.tree?.slice(0, 1200));
+  const x = Math.floor(card.width / 2);
+  const drive = async (step) => {
+    const {
+      cards: [next],
+    } = await lab.run({ op: 'act', step: { ...step, target: 'android' } });
+    assert.ifError(next.error || next.refreshError);
+    return next;
+  };
+  await drive({
+    action: 'swipe',
+    x,
+    y: Math.floor(card.height * 0.72),
+    endX: x,
+    endY: Math.floor(card.height * 0.3),
+  });
+  const refreshed = await lab.run({ op: 'refresh', target: 'android' });
+  assert.match(refreshed.cards[0].tree, /Library/);
+  const opened = await drive({ action: 'click', text: 'Library' });
+  assert.match(opened.tree, /Opened/);
+  console.log('Verified fixed control after swipe and refresh');
   console.log('Visible labels', { name: /Name/.test(card.tree), join: /Join/.test(card.tree) });
 } finally {
   await lab.close();

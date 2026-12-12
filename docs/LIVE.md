@@ -26,7 +26,9 @@ The terminal viewer follows changes to shared state. It does not start its own c
 
 ## What to inspect
 
-Web reports show up to six visible controls per sample where a dimension falls below 24 CSS pixels or horizontal clipping appears likely. These are prompts for visual review. Inline links, intentional ellipses and custom controls can produce false positives or misses. Check spacing, wrapping and actual interaction before changing code. The **Fits** badge only checks document width. A scan reports sampled states and refines observed horizontal overflow transitions. It can miss a narrow interval between samples.
+Use **Inspect** for target dimensions, possible truncation and accessibility details. Web reports show up to 24 hints per sample. Below a viewport width of 800 CSS pixels the default minimum is 44 CSS pixels. Wider screens default to 24. Use `--min-target 48` or `flow.minTarget` to override it. Check `metrics.frames` for up to 80 visible controls and `metrics.truncated` for ellipsis or line clamp hints.
+
+Native trees include frames where the bridge supplies them. Native `targetHints` default to 44 points on iOS and 48 dp on Android with known display density. Compact iOS WebKit rows may lack frames. Web captures after actions wait for a quiet DOM and finite animations for up to 1.8 seconds. Slow network work can outlast this wait. Use an explicit expectation for the destination screen. These are prompts for visual review. Inline links, intentional ellipses and custom controls can produce false positives or misses. Check spacing, wrapping and actual interaction before changing code. The **Fits** badge only checks document width. A scan reports sampled states and refines observed horizontal overflow transitions. It can miss a narrow interval between samples.
 
 For iOS preview, use the current screenshot and interact in Simulator. For interactive native targets, use screenshots and the interactive tree to inspect the app at the actual device size. A web resize cannot reproduce OS keyboards, permissions or system bars. Use dedicated test accounts. A connected agent can receive visible content and perform real actions.
 

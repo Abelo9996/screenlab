@@ -1,10 +1,10 @@
 export type Engine = 'chromium' | 'firefox' | 'webkit';
 export type Viewport = { id: string; width: number; height: number };
-type Locator = { text: string; role?: string } | { selector: string };
+type Locator = { text: string; labels?: Record<string, string>; role?: string } | { selector: string };
 export type Step = { target?: string } & (
   | ({ action: 'click' } & Locator)
   | ({ action: 'expect'; value?: string } & Locator)
-  | ({ action: 'fill'; value: string } & Locator)
+  | ({ action: 'fill'; value: string; cursorFallback?: boolean } & Locator)
   | { action: 'key'; value: string }
   | { action: 'scroll'; value: 'up' | 'down'; x?: number; y?: number; distance?: number }
   | {
@@ -41,14 +41,22 @@ export type Step = { target?: string } & (
   | ({ action: 'type'; value: string } & Locator)
 );
 export type Scan = { target: string; from?: number; to?: number; step?: number };
-export type Journey = { url?: string; screens?: Viewport[]; steps?: Step[]; scan?: Scan };
+export type Journey = {
+  minTarget?: number;
+  url?: string;
+  screens?: Viewport[];
+  steps?: Step[];
+  scan?: Scan;
+};
 export type Command = {
   frame?: { format?: 'png' | 'jpeg'; width?: number };
   detail?: 'full' | 'tree' | 'image' | 'summary';
   screen?: string;
 } & (
-  | { op: 'open'; flow: Journey }
+  | { op: 'open'; flow: Journey; relaunch?: boolean }
+  | { op: 'recover'; target: string; mode: 'drop' | 'retry'; revision: number }
   | { op: 'act'; step: Step; replaceRefused?: number }
+  | { op: 'rect'; target: 'android'; selector: string }
   | { op: 'scan'; scan: Scan }
   | { op: 'refresh'; target?: string }
   | { op: 'state'; refresh?: boolean }
@@ -56,6 +64,24 @@ export type Command = {
 );
 
 export interface Measurement {
+  minimum?: number;
+  frames?: Array<{
+    element: string;
+    label: string;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  }>;
+  truncated?: Array<{
+    reason: string;
+    text: string;
+    element: string;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  }>;
   width: number;
   excess: number;
   controls: Array<{
@@ -94,6 +120,14 @@ export interface Capture {
   tree?: string;
   logs?: string[];
   metrics?: Measurement;
+  targetHints?: Array<{
+    label: string;
+    width: number;
+    height: number;
+    unit: 'pt' | 'dp';
+    minimum: number;
+    frame: { x: number; y: number; width: number; height: number };
+  }>;
 }
 type Edge = { last: number; first: number; overflow: boolean };
 type Outcome = {
@@ -110,8 +144,16 @@ export interface Poll {
   phase?: string;
 }
 export interface State extends Poll {
+  rect?: { x: number; y: number; width: number; height: number; units: 'CSS pixels' };
   busy: boolean;
   maxSteps: number;
+  recoveries?: Array<{
+    mode: 'drop' | 'retry' | 'replace';
+    target: string;
+    revision: number;
+    action: string;
+    error: string;
+  }>;
   engine: Engine;
   flow?: Journey;
   cards: Capture[];

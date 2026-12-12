@@ -27,6 +27,16 @@ These are conventional layouts. Custom build systems, signing, product flavors, 
 
 Run `screenlab doctor` at the project root. It reads a literal appId from capacitor.config.json, .ts or .js without executing project code. For a first build, build the web assets and run `npx cap sync ios` or `npx cap sync android` yourself. Use `screenlab dev ios` for the standard ios/App project or `screenlab dev android` for the Android wrapper.
 
+### One workspace for iOS, Android and web
+
+With both Capacitor platforms synced and your dev server already running, use its actual loopback URL.
+
+```sh
+screenlab dev ios android web --live-url http://127.0.0.1:5173
+```
+
+The native builds start sequentially to reduce peak load. Each simulator can still cause a CPU spike during boot. Omit a platform to reduce load. Without a URL, adding web starts the detected web script. For a prebuilt Simulator app, add `--install ./build/App.app`. Android still builds from its synced project. To use one web viewport, pass a `--journey` file containing `{"screens":[{"id":"phone","width":390,"height":844}]}`.
+
 For iOS hot reload, start your own dev server and use its trusted loopback URL. Choose one command.
 
 ```sh
@@ -84,4 +94,4 @@ These start your installed CLI with temporary MCP settings and a prompt. No stor
 - If the web server prints no local URL, start it separately and use `screenlab ui URL`. Install Chrome or run `npx playwright-core install chromium` in the Screenlab checkout.
 - If a build succeeds but the UI is unchanged, check the bundler, rebuild or relaunch. A refresh captures the visible screen without rebuilding anything.
 - If iOS control fails, try `--preview` or choose Live preview. Confirm Xcode and the installed AXe version with `screenlab doctor`.
-- Run `screenlab stop` on the same port, or use Ctrl+C. A dedicated iOS simulator booted by this dev session shuts down too. Use `screenlab stop --keep-device` to leave it running. Pre-existing devices stay running.
+- Run `screenlab stop` on the same port, or use Ctrl+C. Dedicated iOS and Android devices booted by this dev session shut down too. The Android driver uses a private daemon directory. Use `screenlab stop --keep-device` to leave it running. Pre-existing devices stay running. To also shut down the selected pre-existing Android AVD named Screenlab, use `screenlab stop --shutdown-android` while the workspace is running.

@@ -4,7 +4,7 @@ import { createServer } from 'node:net';
 import { once } from 'node:events';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { setup } from '../lib/setup.js';
+import { setup, checkMcp } from '../lib/setup.js';
 import { send } from '../lib/server.js';
 
 test('setup preserves spaces and quotes in local installation paths', () => {
@@ -35,7 +35,7 @@ test('the first MCP call owns a lab, other clients can attach without shutting i
     return client;
   }
   const owner = await connect();
-  assert.equal((await owner.listTools()).tools.length, 5);
+  assert.equal((await owner.listTools()).tools.length, 7);
   await assert.rejects(send(port, { op: 'poll' }));
   const state = async (c) => {
     const r = await c.callTool({ name: 'screenlab_state', arguments: { detail: 'summary' } });
@@ -45,6 +45,9 @@ test('the first MCP call owns a lab, other clients can attach without shutting i
   const first = await state(owner);
   assert.equal(first.workspace, 'http://127.0.0.1:' + port);
   assert.equal((await send(port, { op: 'poll' })).lastTool.op, 'state');
+  const status = await checkMcp(port);
+  assert.equal(status.lastMcpCall.op, 'state');
+  assert.ok(status.tools.includes('screenlab_recover') && status.tools.includes('screenlab_rect'));
   const guest = await connect();
   assert.equal((await state(guest)).workspace, first.workspace);
   await guest.close();

@@ -80,22 +80,49 @@ try {
       );
     assert.match(card.tree, /Join/);
     const act = (step) => check({ op: 'act', step: { target: 'ios', ...step } });
-    await act({ action: 'tap', x: 110, y: 150 });
-    await act({ action: 'type', value: 'Ada' });
-    // Assert the WebKit label, then use the same coordinate route as a cursor-driven agent.
-    await act({ action: 'expect', text: 'Name', value: 'Ada' });
-    await act({ action: 'tap', x: 110, y: 220 });
-    await act({ action: 'expect', text: 'Welcome' });
-    await act({ action: 'swipe', x: 190, y: 370, endX: 190, endY: 220 });
-    await check({ op: 'replay' });
-    console.log('Coordinate journey verified, including replay');
-    // Verify reference-based actions independently of the coordinate journey.
-    await check({ op: 'open', flow: { steps: [] } });
-    // Reset the page. Opening an already foregrounded app preserves its state.
-    await check({ op: 'replay' });
-    await act({ action: 'expect', text: 'Join' });
-    await act({ action: 'click', text: 'Join' });
-    await act({ action: 'expect', text: 'Missing' });
+    const failures = [];
+    async function scenario(name, run) {
+      try {
+        await check({ op: 'open', relaunch: true, flow: { steps: [] } });
+        await act({ action: 'expect', text: 'Join' });
+        await run();
+        console.log('Passed', name);
+      } catch (e) {
+        console.error('Failed scenario', name, e.message.slice(0, 300));
+        failures.push(e);
+      }
+    }
+    await scenario('relaunch and recover', async () => {
+      const failed = await send(port, {
+        op: 'act',
+        step: { target: 'ios', action: 'expect', text: 'Nonexistent control' },
+      });
+      assert.match(failed.cards[0].error, /not visible/);
+      await check({ op: 'recover', mode: 'drop', target: 'ios', revision: failed.revision });
+      console.log('Dropped a failed iOS assertion without restarting');
+      await act({ action: 'expect', text: 'Name' });
+    });
+    await scenario('label fill and value', async () => {
+      await act({ action: 'fill', text: 'Name', value: 'Ada', cursorFallback: true });
+      await act({ action: 'expect', text: 'Name', value: 'Ada' });
+    });
+    await scenario('coordinate journey', async () => {
+      await act({ action: 'tap', x: 110, y: 150 });
+      await act({ action: 'type', value: 'Ada' });
+      // Assert the WebKit label, then use the same coordinate route as a cursor-driven agent.
+      await act({ action: 'expect', text: 'Name', value: 'Ada' });
+      await act({ action: 'tap', x: 110, y: 220 });
+      await act({ action: 'expect', text: 'Welcome' });
+      await act({ action: 'swipe', x: 190, y: 370, endX: 190, endY: 220 });
+      await check({ op: 'replay' });
+      console.log('Coordinate journey verified, including replay');
+    });
+    await scenario('label click', async () => {
+      await act({ action: 'expect', text: 'Join' });
+      await act({ action: 'click', text: 'Join' });
+      await act({ action: 'expect', text: 'Missing' });
+    });
+    if (failures.length) throw new AggregateError(failures, 'Hybrid scenarios failed');
   } finally {
     execFileSync(process.execPath, [cli, 'stop', '--port', String(port)], { stdio: 'inherit' });
     assert.equal((await exit)[0], 0);

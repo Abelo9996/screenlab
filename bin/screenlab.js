@@ -13,6 +13,7 @@ import {
   boot,
   nativeDev,
 } from '../lib/project.js';
+import { plan, platformOptions, stopDevices } from '../lib/dev.js';
 import { Native } from '../lib/native.js';
 import { Lab, actions, command, explain } from '../lib/lab.js';
 import { serve, send } from '../lib/server.js';
@@ -26,6 +27,8 @@ async function main() {
       yes: { type: 'boolean', short: 'y' },
       'max-steps': { type: 'string' },
       'keep-device': { type: 'boolean' },
+      'shutdown-android': { type: 'boolean' },
+      'min-target': { type: 'string' },
       'live-url': { type: 'string' },
       app: { type: 'string' },
       install: { type: 'string' },
@@ -53,7 +56,7 @@ async function main() {
     );
   if (v.help && p[0] === 'send')
     return console.log(`screenlab send '<JSON>' [--port 4179] [--out directory]
-Ops: state [refresh], refresh [target], open (flow), act (step, optional replaceRefused revision for a rejected iOS click), scan (scan), replay (repeats side effects).
+Ops: state [refresh], refresh [target], open (flow, optional relaunch), rect (android target, CSS selector), recover (target, mode drop or retry, revision), act (step, optional replaceRefused revision for a rejected iOS click), scan (scan), replay (repeats side effects).
 Evidence: screen filters details. detail = full | tree | image | summary. Use --out to save images.
 frame = {"format":"jpeg","width":400} sets image pixels. AXe tap coordinates remain in points.
 Actions: ${actions.join(', ')}. Use step.target to scope actions.
@@ -66,15 +69,16 @@ screenlab send '{"op":"act","step":{"target":"ios","action":"type","value":"Ada"
 screenlab send '{"op":"act","step":{"target":"ios","action":"swipe","x":180,"y":600,"endX":180,"endY":200,"ms":350}}'
 AXe uses points. Divide screenshot pixels by card.scale. See docs/AGENTS.md for action fields.`);
   if (v.help && p[0] === 'dev')
-    return console.log(`screenlab dev [web|ios|android] [--port 4179] [--headless] [--max-steps 60]
+    return console.log(`screenlab dev [web|ios|android] ... [--min-target 44] [--port 4179] [--headless] [--max-steps 60]
+Combine with screenlab dev ios android web --live-url http://127.0.0.1:5173. Devices start sequentially.
 Run from the project root. Use --app ID for an installed app or --install PATH for a Simulator .app or APK.
 iOS: --scheme NAME, --preview (view only), --live-url http://127.0.0.1:5173 (temporary Capacitor build).
 Android: --live-url http://127.0.0.1:5173 builds a debug APK with a temporary config overlay and forwards the port.
-screenlab stop [--port 4179] [--keep-device] closes the lab and shuts down a simulator it booted.`);
+screenlab stop [--port 4179] [--keep-device | --shutdown-android] closes the lab and shuts down a simulator it booted.`);
   if (v.help) {
     console.log(`screenlab [URL] [--port 4179] [--engine chromium|firefox|webkit]
 screenlab --version
-screenlab stop [--port 4179] [--keep-device]
+screenlab stop [--port 4179] [--keep-device | --shutdown-android]
 screenlab doctor [--json]
 screenlab agent claude|codex [--fix] [--port 4179]
 screenlab dev [web|ios|android] [--app ID] [--install PATH] [--preview] [--headless]
@@ -86,6 +90,7 @@ screenlab view [--watch] [--target phone] [--color] [--port 4179]
 screenlab ui [URL]
 screenlab setup [claude|codex|json] [--port 4179]
 screenlab setup android [--yes]   install SDK tools and an emulator image (opt-in, several GB)
+screenlab mcp check [--port 4179]
 screenlab mcp [--start] [--port 4179]
 Add --native ios-axe:UDID:bundle.id (interactive), --native ios-preview:UDID:bundle.id (view only), --native ios:UDID:bundle.id or --native android:SERIAL:package.name to serve or run.`);
     return;
@@ -159,9 +164,26 @@ Add --native ios-axe:UDID:bundle.id (interactive), --native ios-preview:UDID:bun
       watch: v.watch,
       color: v.color ?? (!!process.stdout.isTTY && !('NO_COLOR' in process.env)),
     });
+  if (p[0] === 'mcp' && p[1] === 'check') {
+    const status = await (await import('../lib/setup.js')).checkMcp(port);
+    if (v.json) return console.log(JSON.stringify(status, null, 2));
+    console.log('Available over stdio: ' + status.tools.join(', '));
+    console.log(status.workspace ? 'Workspace on port ' + port : 'No running workspace on port ' + port);
+    console.log(
+      status.lastMcpCall
+        ? 'Last MCP request to this workspace: ' +
+            status.lastMcpCall.op +
+            ' at ' +
+            new Date(status.lastMcpCall.time).toISOString()
+        : 'No MCP request seen. Run screenlab agent claude or screenlab agent codex with an open workspace, or run the command printed by screenlab setup claude and restart the client.',
+    );
+    return;
+  }
   if (p[0] === 'mcp') return (await import('../lib/mcp.js')).connect(port, v.start);
   async function report(state) {
     const dir = v.out;
+    if (dir && state.cards.length && state.cards.every((c) => !c.image))
+      console.error('No image in response. Use detail "image" or "full" to export frames.');
     if (dir) await mkdir(dir, { recursive: true, mode: 0o700 });
     for (const c of state.cards) {
       if (dir && c.image) {
@@ -170,6 +192,17 @@ Add --native ios-axe:UDID:bundle.id (interactive), --native ios-preview:UDID:bun
         await writeFile(c.file, Buffer.from(c.image, 'base64'), { mode: 0o600 });
       }
       if (c.error || c.refreshError) console.error(c.id + ': ' + (c.refreshError || c.error));
+      if (
+        c.error &&
+        !c.captureFailed &&
+        !c.launchFailed &&
+        state.history?.slice(1).some((h) => h.events.some((e) => e.id === c.id && e.error === c.error))
+      )
+        console.error(
+          'To continue without replay, review the screen and send ' +
+            JSON.stringify({ op: 'recover', target: c.id, mode: 'drop', revision: state.revision }) +
+            '. Dropping does not undo input.',
+        );
       delete c.image;
     }
     const json = JSON.stringify(state, null, 2);
@@ -193,7 +226,14 @@ Add --native ios-axe:UDID:bundle.id (interactive), --native ios-preview:UDID:bun
       process.exitCode = 2;
   }
   if (p[0] === 'stop') {
-    await send(port, { op: 'stop', keepDevice: v['keep-device'] });
+    if (v['keep-device'] && v['shutdown-android'])
+      throw Error('Choose either --keep-device or --shutdown-android');
+    const result = await send(port, {
+      op: 'stop',
+      keepDevice: v['keep-device'],
+      shutdownAndroid: v['shutdown-android'],
+    });
+    for (const note of result.notes ?? []) console.error(note);
     console.log('Screenlab stopped');
     return;
   }
@@ -209,12 +249,23 @@ Add --native ios-axe:UDID:bundle.id (interactive), --native ios-preview:UDID:bun
   if (!Number.isInteger(v.maxSteps) || v.maxSteps < 1 || v.maxSteps > 1000)
     throw Error('Choose --max-steps from 1 to 1000');
   const batch = p[0] === 'run';
-  let dev, nativePlatform, owned, opening, closing, handle;
+  const flow = v.journey ? JSON.parse(await readFile(v.journey, 'utf8')) : {};
+  let dev, nativePlatform, opening, closing, handle, selectedAndroid;
+  const owned = new Set();
+  if (
+    v['min-target'] !== undefined &&
+    (!Number.isInteger(Number(v['min-target'])) ||
+      Number(v['min-target']) < 1 ||
+      Number(v['min-target']) > 256)
+  )
+    throw Error('Choose --min-target from 1 to 256');
   if (p[0] === 'dev') {
     const platform = p[1] || { Xcode: 'ios', Android: 'android' }[project().framework] || 'web';
-    if (!['web', 'android', 'ios'].includes(platform)) throw Error('Choose web, android or ios');
-    if (v['live-url'] && platform === 'web') throw Error('Use dev ios or dev android for --live-url');
-    if (platform === 'web') {
+    const selection = plan(p.length > 1 ? p.slice(1) : [platform], v);
+    nativePlatform = selection.native.length ? selection.native : undefined;
+    p.length = 1;
+    if (selection.web && v['live-url']) p[1] = v['live-url'];
+    else if (selection.web) {
       dev = startWeb(project().web);
       const stop = () => {
         dev.stop();
@@ -230,17 +281,16 @@ Add --native ios-axe:UDID:bundle.id (interactive), --native ios-preview:UDID:bun
       }
       process.off('SIGINT', stop);
       process.off('SIGTERM', stop);
-    } else {
-      nativePlatform = platform;
-      p.length = 1;
+      if (nativePlatform && project().framework === 'Capacitor' && !v.app) v['live-url'] = p[1];
     }
     p[0] = 'ui';
   }
   const url = p[batch || p[0] === 'ui' ? 1 : 0];
   const lab = new Lab({ ...v, progress: batch ? undefined : (msg) => console.error(msg) });
-  async function stop(keepDevice = false) {
+  async function stop(keepDevice = false, shutdownAndroid = false) {
     if (closing) return closing;
     closing = (async () => {
+      let notes;
       handle?.server.close();
       dev?.stop();
       await opening?.catch(() => {});
@@ -249,11 +299,9 @@ Add --native ios-axe:UDID:bundle.id (interactive), --native ios-preview:UDID:bun
       try {
         await lab.close();
       } finally {
-        if (owned && !keepDevice)
-          await (/^emulator-\d+$/.test(owned)
-            ? runTool('adb', ['-s', owned, 'emu', 'kill'])
-            : runTool('xcrun', ['simctl', 'shutdown', owned]));
+        notes = await stopDevices(owned, selectedAndroid, keepDevice, shutdownAndroid, runTool);
       }
+      return notes;
     })();
     return closing;
   }
@@ -261,14 +309,21 @@ Add --native ios-axe:UDID:bundle.id (interactive), --native ios-preview:UDID:bun
     if (nativePlatform) {
       lab.busy = true;
       try {
-        const target = await nativeDev(nativePlatform, {
-          ...v,
-          progress: (m) => lab.setPhase(m),
-          onBoot: (id) => (owned = id),
-        });
-        if (closing) return;
+        const targets = [];
+        for (const platform of nativePlatform) {
+          const target = await nativeDev(platform, {
+            ...platformOptions(platform, nativePlatform, v),
+            progress: (m) => lab.setPhase(m),
+            onBoot: (id) => owned.add(id),
+          });
+          if (closing) return;
+          const device = new Native(target);
+          if (platform === 'android') selectedAndroid = device.device;
+          if (device.axe && (v['live-url'] || project().framework === 'Capacitor')) device.hybrid = true;
+          targets.push(device);
+        }
         const framework = project().framework;
-        if (!v.install && !v.app && ['React Native', 'Expo'].includes(framework)) {
+        if (!dev && !v.install && !v.app && ['React Native', 'Expo'].includes(framework)) {
           dev = startWeb(
             ['npx', '--no-install', framework === 'Expo' ? 'expo' : 'react-native', 'start'],
             true,
@@ -277,9 +332,7 @@ Add --native ios-axe:UDID:bundle.id (interactive), --native ios-preview:UDID:bun
         }
 
         lab.busy = false;
-        const device = new Native(target);
-        if (device.axe && (v['live-url'] || framework === 'Capacitor')) device.hybrid = true;
-        lab.native = [device];
+        lab.native = targets;
         return await lab.run({ op: 'open', flow });
       } finally {
         lab.busy = false;
@@ -287,8 +340,8 @@ Add --native ios-axe:UDID:bundle.id (interactive), --native ios-preview:UDID:bun
     }
     return lab.run({ op: 'open', flow });
   }
-  const flow = v.journey ? JSON.parse(await readFile(v.journey, 'utf8')) : {};
   if (url) flow.url = url;
+  if (v['min-target']) flow.minTarget = Number(v['min-target']);
   try {
     if (batch) await lab.run({ op: 'open', flow });
     if (batch) {

@@ -96,13 +96,23 @@ test('MCP and dashboard share a journey, locate both boundaries, then verify a r
     assert.equal(result.content[2].mimeType, 'image/png');
     return JSON.parse(result.content[0].text);
   };
-  assert.equal((await client.listTools()).tools.length, 5);
+  assert.equal((await client.listTools()).tools.length, 7);
   const flow = {
     url: 'http://127.0.0.1:' + site.address().port,
     screens: [{ id: 'phone', width: 390, height: 844 }],
   };
   const first = await call('open', { flow });
   assert.match(first.cards[0].tree, /Show receipt/);
+  const failure = await client.callTool({
+    name: 'screenlab_act',
+    arguments: { step: { action: 'expect', text: 'Show receipt', value: 'unsupported' } },
+  });
+  assert.ok(failure.isError);
+  const { revision } = JSON.parse(failure.content[0].text);
+  const recovered = await call('recover', { revision, target: 'phone', mode: 'drop' });
+  assert.equal(recovered.history.length, 1);
+  assert.equal(recovered.recoveries[0].action, 'expect');
+  assert.equal(lab.sessions[0].page.url(), first.cards[0].url);
   const compact = await client.callTool({ name: 'screenlab_state', arguments: { detail: 'summary' } });
   assert.equal(compact.content.length, 1);
   assert.equal(JSON.parse(compact.content[0].text).cards[0].tree, undefined);
@@ -123,6 +133,14 @@ test('MCP and dashboard share a journey, locate both boundaries, then verify a r
   assert.match(task, /focused source edit/);
   assert.doesNotMatch(task, /127[.]0[.]0[.]1|Show receipt/);
   await page.keyboard.press('Escape');
+  await client.callTool({
+    name: 'screenlab_act',
+    arguments: { step: { action: 'expect', text: 'Show receipt', value: 'unsupported' } },
+  });
+  const drop = page.getByRole('button', { name: 'Drop on phone' });
+  await drop.click();
+  await drop.waitFor({ state: 'detached' });
+  assert.equal(lab.history.length, 1);
   await page.click('#pin');
   assert.equal(await page.evaluate(() => document.body.scrollWidth), 375);
   const next = await call('act', { step: { action: 'click', text: 'Show receipt' } });

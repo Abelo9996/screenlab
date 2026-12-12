@@ -64,24 +64,21 @@ Run `npm run view` in another terminal while the workspace is open. Press a numb
 [Embed Screenlab in a CLI](docs/TERMINAL.md)
 </details>
 
-### Capacitor and iOS
+### Capacitor on iOS, Android and web
 
-Run `screenlab dev ios --live-url http://127.0.0.1:5173` from a synced Capacitor project with your dev server running. Choose **Stream iOS** to watch it, drag to swipe, or tap a field and choose **Type at cursor**. Use `screenlab send --help` to drive the same session from a terminal. [Capacitor setup](docs/START.md#capacitor) · [CLI examples](docs/AGENTS.md#drive-a-running-lab-from-the-shell)
+From a synced project with a running dev server, use its loopback URL.
+
+```sh
+screenlab dev ios android web --live-url http://127.0.0.1:5173
+```
+
+Omit platforms you don’t need. Choose **Stream iOS** to watch, swipe or type at the cursor. [Capacitor setup](docs/START.md#capacitor) · [Recover without restarting](docs/AGENTS.md#recover-without-restarting)
 
 ## Give an agent the same view
 
 Run `screenlab agent codex` or `screenlab agent claude` from your app folder with the workspace open. Add `--fix` to request a source edit and a second visual check. Your CLI handles permissions and billing. [What the agent receives](docs/START.md#work-alongside-an-agent)
 
-Choose **Connect agent** in the browser. Pick Claude Code, Codex or another MCP client, then copy the setup command or JSON. The dialog also includes a read-only prompt to check the connection.
-
-Prefer the terminal? Print the setup command for your client from the checkout.
-
-```sh
-node bin/screenlab.js setup claude
-node bin/screenlab.js setup codex
-```
-
-Run the printed command for your client and restart the CLI. The first tool call starts a local workspace if needed. Open the URL in the tool result whenever you want to watch. [Connection guide and tool inputs](docs/AGENTS.md)
+Choose **Connect agent** for client setup and a read-only prompt. Run `screenlab mcp check` to inspect available tools and the last MCP call. [Connection guide and tool inputs](docs/AGENTS.md)
 
 Or use the CLI from another terminal.
 

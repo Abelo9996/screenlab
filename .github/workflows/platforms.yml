@@ -81,7 +81,7 @@ jobs:
           cd "$RUNNER_TEMP/walk"
           npm init -y
           npm install @capacitor/cli@8 @capacitor/core@8 @capacitor/android@8
-          echo '<html><head><meta name="viewport" content="width=device-width"></head><body style="padding:80px 20px"><input aria-label="Name" placeholder="Name"><button>Join</button></body></html>' > www/index.html
+          echo '<html><head><meta name="viewport" content="width=device-width"></head><body style="padding:80px 20px;height:240vh"><input aria-label="Name" placeholder="Name"><button id="join">Join</button><button style="position:fixed;bottom:40px;left:24px;height:56px" onclick="this.textContent=document.documentElement.scrollTop+document.body.scrollTop+window.scrollY>0?&quot;Opened&quot;:&quot;No scroll&quot;">Library</button></body></html>' > www/index.html
           npx cap init Walk org.example.walk --web-dir www
           npx cap add android
           node "$GITHUB_WORKSPACE/checks/android-hybrid.mjs"

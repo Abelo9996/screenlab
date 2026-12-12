@@ -144,6 +144,29 @@ function inspect(c) {
         ),
       );
   }
+  if (c.metrics?.truncated?.length) {
+    detail.append(el('h2', 'Possible text truncation'));
+    for (const item of c.metrics.truncated)
+      detail.append(el('p', item.element + ' · ' + item.reason + ' · ' + item.text));
+  }
+  if (c.targetHints?.length) {
+    detail.append(el('h2', 'Small native targets'));
+    for (const hint of c.targetHints)
+      detail.append(
+        el(
+          'p',
+          hint.label +
+            ' · ' +
+            hint.width +
+            ' × ' +
+            hint.height +
+            ' ' +
+            hint.unit +
+            ' · minimum ' +
+            hint.minimum,
+        ),
+      );
+  }
   if (c.logs?.length) detail.append(el('h2', 'Console errors'), el('pre', c.logs.join('\n')));
   detail.append(el('h2', 'Accessibility tree'), el('pre', c.tree || 'Unavailable'));
   if (!dialog.open) dialog.showModal();
@@ -260,8 +283,11 @@ function card(c) {
     box.append(button('Retry capture', () => run({ op: 'refresh', target: c.id })));
   if (c.refreshError && c.image)
     box.append(el('p', 'Refresh failed · showing last capture', 'warn appname'));
-  if (c.metrics?.controls?.length)
-    box.append(el('small', c.metrics.controls.length + ' controls to review · Inspect', 'appname'));
+  const count =
+    (c.metrics?.controls?.length ?? 0) +
+    (c.targetHints?.length ?? 0) +
+    (c.metrics?.truncated?.length ?? 0);
+  if (count) box.append(el('small', count + ' layout hints · Inspect', 'appname'));
   return box;
 }
 let feed, videoId;
@@ -413,7 +439,29 @@ function render(data) {
         events.map((e) => e.id).join(', '),
       'row',
     );
-    for (const e of events) if (e.error) row.append(el('p', e.id + ' · ' + e.error, 'warn'));
+    for (const e of events) {
+      if (!e.error) continue;
+      row.append(el('p', e.id + ' · ' + e.error, 'warn'));
+      const card = data.cards.find((c) => c.id === e.id);
+      if (
+        !i ||
+        !card ||
+        card.captureFailed ||
+        card.launchFailed ||
+        card.refreshError ||
+        e.error !== card.error ||
+        e.error === 'Skipped after earlier failure'
+      )
+        continue;
+      const recover = (mode) => run({ op: 'recover', mode, target: e.id, revision: data.revision });
+      row.append(
+        button('Drop on ' + e.id, () => recover('drop')),
+        button('Retry on ' + e.id, () => {
+          if (confirm('Retry this action on ' + e.id + '? It may repeat a side effect.'))
+            recover('retry');
+        }),
+      );
+    }
     if (i && i === data.history.length - 1)
       row.append(
         button('Remove last step & replay', () => {

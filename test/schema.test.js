@@ -29,7 +29,7 @@ test('every send example in the docs and send --help validates', () => {
 
 test('MCP tool examples in AGENTS.md validate as their op', () => {
   const rows = [...read('docs/AGENTS.md').matchAll(/^\| screenlab_(\w+) \| `(\{.*\})` \|$/gm)];
-  assert.equal(rows.length, 5);
+  assert.equal(rows.length, 7);
   for (const [, op, raw] of rows) {
     const { confirm, ...input } = JSON.parse(raw);
     if (op === 'replay') assert.equal(confirm, true);
