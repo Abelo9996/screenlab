@@ -174,3 +174,29 @@ test('retry a stalled simulator read without repeating any input', async () => {
   await assert.rejects(runBridge(run, ['tap']), /timed out/);
   assert.equal(calls, 1);
 });
+
+test('detect Xcode projects and use the project basename for the default scheme', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'screenlab-xcode-'));
+  const prior = process.cwd();
+  try {
+    for (const extension of ['xcodeproj', 'xcworkspace']) {
+      const name = 'Sample App.' + extension;
+      await writeFile(join(root, name), '');
+      assert.equal(project(root).framework, 'Xcode');
+      process.chdir(root);
+      const stop = Error('test stops before build');
+      await assert.rejects(
+        buildApp('ios', 'Xcode', 'test-sim', undefined, async (file, args) => {
+          assert.equal(file, 'xcodebuild');
+          assert.equal(args[args.indexOf('-scheme') + 1], 'Sample App');
+          assert.ok(args.includes(name));
+          throw stop;
+        }),
+        stop,
+      );
+    }
+  } finally {
+    process.chdir(prior);
+    await rm(root, { recursive: true, force: true });
+  }
+});
