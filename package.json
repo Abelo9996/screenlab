@@ -1,7 +1,7 @@
 {
   "name": "screenlab",
   "version": "0.1.0",
-  "description": "A visual device lab for coding agents",
+  "description": "Live UI development for web, iOS and Android with coding agents",
   "private": true,
   "type": "module",
   "bin": {

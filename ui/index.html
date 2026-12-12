@@ -15,6 +15,10 @@
     <button id="connect">Connect agent</button>
   </header>
   <main>
+    <div class="platforms">
+      <strong>Platforms</strong><span id="webLabel">Web</span>
+      <button type="button" id="devices">iOS Simulator · Android Emulator ＋</button>
+    </div>
     <form id="open">
       <input
         id="url"
@@ -30,7 +34,8 @@
     <p id="error" role="alert" hidden></p>
     <div class="line" id="toolbar" hidden>
       <h2>Workspace</h2>
-      <small id="count"></small><button id="pin">Pin baseline</button
+      <button id="live" aria-pressed="false">▶ Live view</button> <small id="count"></small
+      ><button id="brief">Agent task</button><button id="pin">Pin baseline</button
       ><button id="replay">↻ Replay</button>
     </div>
     <p id="change" hidden></p>
@@ -38,13 +43,27 @@
     <div id="wall"></div>
     <div id="welcome" hidden>
       <div>
-        <small>LOCAL BROWSER LAB</small>
+        <small>WEB &nbsp; / &nbsp; iOS &nbsp; / &nbsp; ANDROID</small>
         <h2>See what your <br />agent sees.</h2>
-        <p>Open your site at three widths. Run the same steps together, or focus on a single screen.</p>
-        <button class="primary" id="demo">Try Playwright ↗</button>
+        <p>
+          Open a website, attach an iOS or Android app, or run them together. Follow live updates as your
+          agent works.
+        </p>
+        <button class="primary" id="demo">Try web demo ↗</button>
         <button id="import">Import journey</button>
       </div>
-      <img src="/preview.png" alt="Example recorded journey across phone, tablet and laptop" />
+      <img
+        src="/preview.png"
+        alt="Recorded examples from Android Settings, Playwright on the web and iOS Simulator"
+      />
+    </div>
+    <div id="liveInfo" hidden>
+      <span id="timestamp"></span>
+      <select id="interval" aria-label="Live capture interval">
+        <option value="2">2 seconds</option>
+        <option value="5" selected>5 seconds</option>
+        <option value="15">15 seconds</option>
+      </select>
     </div>
     <p id="guide" hidden></p>
     <form id="action" hidden>
@@ -76,7 +95,7 @@
       </article>
       <article>
         <div class="line">
-          <h2>Overflow scan</h2>
+          <h2>Layout stress test</h2>
           <small>CSS pixels</small>
         </div>
         <form id="scan">

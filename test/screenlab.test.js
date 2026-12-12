@@ -115,12 +115,38 @@ test('MCP and dashboard share a journey, locate both boundaries, then verify a r
   assert.match(await page.locator('.copyBox pre').first().textContent(), /codex mcp add screenlab/);
   await page.waitForSelector('#activity:text("Last MCP request")');
   await page.keyboard.press('Escape');
+  await page.click('#brief');
+  assert.match(await page.locator('.copyBox pre').textContent(), /Leave the files unchanged/);
+  await page.getByText('Fix and verify', { exact: true }).click();
+  const task = await page.locator('.copyBox pre').textContent();
+  assert.match(task, /screenlab_scan/);
+  assert.match(task, /focused source edit/);
+  assert.doesNotMatch(task, /127[.]0[.]0[.]1|Show receipt/);
+  await page.keyboard.press('Escape');
   await page.click('#pin');
   assert.equal(await page.evaluate(() => document.body.scrollWidth), 375);
   const next = await call('act', { step: { action: 'click', text: 'Show receipt' } });
   assert.equal(next.cards[0].metrics.excess, 130);
   await page.waitForSelector('.tag.warn');
+  // A hot update inside the target must not re-open the page or re-click the receipt.
+  await page.click('#live');
+  await lab.sessions[0].page.evaluate(() => {
+    document.title = 'Updated live';
+    const tiny = document.createElement('button');
+    tiny.id = 'tiny';
+    tiny.style.cssText = 'width:16px;height:16px;overflow:hidden';
+    tiny.textContent = 'Small control';
+    document.body.append(tiny);
+  });
+  await page.waitForFunction(() => document.querySelector('.stage img')?.alt.includes('Updated live'));
+  await page.click('#live');
+  const fresh = await call('state', { refresh: true, screen: 'phone' });
+  assert.equal(fresh.history.length, 2);
+  assert.equal(fresh.flow.steps.length, 1);
+  assert.equal(fresh.cards[0].metrics.excess, 130);
+  assert.ok(fresh.cards[0].metrics.controls.some((c) => c.element === '#tiny'));
   const { scan } = await call('scan', { scan: { target: 'phone', from: 320, to: 440, step: 24 } });
+  assert.ok(scan.measurements.some((m) => m.controls.some((c) => c.element === '#tiny')));
   assert.deepEqual(scan.edges, [
     { last: 349, first: 350, overflow: true },
     { last: 405, first: 406, overflow: false },
@@ -130,6 +156,9 @@ test('MCP and dashboard share a journey, locate both boundaries, then verify a r
   const after = await call('replay', { confirm: true });
   assert.equal(after.cards[0].metrics.excess, 0);
   assert.deepEqual(after.comparison.after.overflowingWidths, []);
+  assert.ok(
+    after.comparison.before.screens[0].controlHints > after.comparison.after.screens[0].controlHints,
+  );
   assert.ok(after.comparison.before.overflowingWidths.length > 0);
   assert.deepEqual(
     after.scan.measurements.map((m) => m.width),
@@ -140,4 +169,34 @@ test('MCP and dashboard share a journey, locate both boundaries, then verify a r
   await page.click('.bar button');
   assert.equal(await page.locator('dialog img').count(), 2);
   assert.equal((await call('state')).revision, after.revision);
+});
+
+test('iOS preview remains observable without accepting interactive commands', async (t) => {
+  const lab = new Lab({ native: ['ios-preview:sim-1:org.example.demo-app'] });
+  t.after(() => lab.close());
+  const [preview] = lab.native;
+  const calls = [];
+  preview.sim = async (...args) => {
+    calls.push(args[0]);
+    if (args[0] === 'io')
+      await writeFile(
+        args.at(-1),
+        Buffer.from(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+          'base64',
+        ),
+      );
+  };
+  const {
+    cards: [card],
+  } = await lab.run({ op: 'open', flow: {} });
+  assert.ok(card.preview && card.image && !card.tree);
+  await lab.run({ op: 'refresh', target: 'ios' });
+  for (const target of [undefined, 'ios'])
+    await assert.rejects(
+      lab.run({ op: 'act', step: { action: 'click', text: 'Save', target } }),
+      /view only/,
+    );
+  assert.deepEqual(calls, ['launch', 'io', 'io']);
+  assert.equal(lab.history.length, 1);
 });

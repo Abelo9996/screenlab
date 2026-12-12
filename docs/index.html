@@ -3,12 +3,12 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Screenlab · One click, three screens</title>
+    <title>Screenlab · Live UI development across web, iOS and Android</title>
     <meta
       name="description"
-      content="Replay a coding agent’s journey on Playwright’s website at three viewport sizes. Inspect the original screenshots side by side."
+      content="See how Screenlab connects development builds, a browser workspace and AI agents. Compare real UI captures from separate runs."
     />
-    <meta property="og:image" content="https://abelo9996.github.io/screenlab/cover.png" />
+    <meta property="og:image" content="https://abelo9996.github.io/screenlab/platforms.png" />
     <link rel="stylesheet" href="player.css" />
   </head>
   <body>
@@ -22,6 +22,9 @@
         >
         <a href="https://github.com/Abelo9996/screenlab">View on GitHub ↗</a>
       </header>
+      <nav aria-label="Recorded journeys">
+        <button id="tour">Platform tour</button><button id="webDemo">Web journey</button>
+      </nav>
       <section id="stage" aria-label="Recorded web journey">
         <div class="scene">
           <div class="kicker">
@@ -42,12 +45,15 @@
         <button id="before">Before</button><button id="after">After</button>
       </div>
       <div class="note">
-        <p><b>Inspect any screen.</b> Select a capture to compare the original images.</p>
-        <a download href="./playwright.json">Journey JSON ↓</a>
+        <p><b>Recorded examples.</b> Select a capture to compare the original images.</p>
+        <a download href="./playwright.json">Web journey JSON ↓</a>
       </div>
       <footer>
-        <a href="screenlab.mp4">Watch in HD</a> · Recorded browser viewports · Timing condensed · No live
-        device connection
+        <a href="https://github.com/Abelo9996/screenlab/blob/main/docs/LIVE.md"
+          >Connect your dev build ↗</a
+        >
+        · <a href="screenlab.mp4">Web demo in HD</a> · Separate runs · Timing condensed · No live device
+        connection
       </footer>
     </main>
     <dialog>

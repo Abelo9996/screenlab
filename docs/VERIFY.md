@@ -1,4 +1,17 @@
-# Reproduce the web demo
+# Platform evidence
+
+Screenlab connects a running project to a browser, a terminal and an MCP client. The public tour assembles captures from independent runs, with timing and click highlights added for readability. Open the local workspace to interact with your own builds.
+
+| Runtime | What was verified | Evidence |
+|---|---|---|
+| Web | Chromium, Firefox and WebKit opened Screenlab’s public player locally, navigated to the completed frame and verified its result at three viewport sizes. | [Browser jobs](https://github.com/Abelo9996/screenlab/actions/runs/48934248000) |
+| Android | On an Android 14 emulator, Screenlab opened Settings, read the accessibility tree, selected Network & internet, and confirmed Airplane mode was visible. The switch was left untouched. | [Runner](https://github.com/Abelo9996/screenlab/actions/runs/48933355863) · [Before](frames/before-android.png) · [After](frames/after-android.png) |
+| iOS | In a booted iPhone Simulator, Screenlab opened Settings once and captured the light and dark appearances using simctl. The separate [XCTest control attempt](https://github.com/Abelo9996/screenlab/actions/runs/48933448214) failed at runner startup. | [Preview run](https://github.com/Abelo9996/screenlab/actions/runs/48934248031) · [Light](frames/before-ios.png) · [Dark](frames/after-ios.png) |
+| Live view | A running web page changed without navigating. The dashboard picked up its new title, the agent identified a small control, and the original click count stayed unchanged. | [Integration test](../test/screenlab.test.js) |
+
+These runs exercise separate environments. They do not establish simultaneous native operation, physical device support, arbitrary app compatibility or complete accessibility coverage. Native integration is experimental. Re-run the [native checks](../.github/workflows/platforms.yml) on disposable English-language devices only.
+
+## Reproduce the web demo
 
 From the checkout with dependencies installed, run
 

@@ -2,6 +2,7 @@
 import { parseArgs } from 'node:util';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { junit } from '../lib/junit.js';
 import { setup, showBrowser } from '../lib/setup.js';
 import { Lab } from '../lib/lab.js';
 import { serve, send } from '../lib/server.js';
@@ -33,7 +34,7 @@ screenlab view [--watch] [--target phone] [--color] [--port 4179]
 screenlab ui [URL]
 screenlab setup [claude|codex|json] [--port 4179]
 screenlab mcp [--start] [--port 4179]
-Add --native ios:UDID:bundle.id or --native android:SERIAL:package.name to serve or run.`);
+Add --native ios-preview:UDID:bundle.id (view only), --native ios:UDID:bundle.id or --native android:SERIAL:package.name to serve or run.`);
     return;
   }
   if (p[0] === 'devices') {
@@ -71,12 +72,16 @@ Add --native ios:UDID:bundle.id or --native android:SERIAL:package.name to serve
     }
     const json = JSON.stringify(state, null, 2);
     if (dir) {
+      await writeFile(join(dir, 'junit.xml'), junit(state, v.strict), { mode: 0o600 });
       await writeFile(join(dir, 'report.json'), json, { mode: 0o600 });
       if (state.flow)
         await writeFile(join(dir, 'journey.json'), JSON.stringify(state.flow, null, 2), { mode: 0o600 });
     }
     console.log(json);
-    if (state.cards.some((c) => c.error) || state.history.some((h) => h.events.some((e) => e.error)))
+    if (
+      state.cards.some((c) => c.error || c.refreshError) ||
+      state.history.some((h) => h.events.some((e) => e.error))
+    )
       process.exitCode = 1;
     else if (
       v.strict &&

@@ -15,17 +15,29 @@ export type Command =
   | { op: 'open'; flow: Journey }
   | { op: 'act'; step: Step }
   | { op: 'scan'; scan: Scan }
+  | { op: 'refresh'; target?: string }
   | { op: 'state' | 'replay' };
 
 export interface Measurement {
   width: number;
   excess: number;
+  controls: Array<{
+    issue: 'clipped label' | 'small target';
+    element: string;
+    label: string;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  }>;
   suspects: Array<{ selector: string; overflow: number; top: number }>;
 }
 export interface Capture {
   id: string;
   error?: string;
   runtime?: string;
+  preview?: boolean;
+  refreshError?: string;
   title?: string;
   url?: string;
   width?: number;
@@ -37,7 +49,7 @@ export interface Capture {
   metrics?: Measurement;
 }
 type Edge = { last: number; first: number; overflow: boolean };
-type Outcome = { id: string; error?: string; overflow?: number };
+type Outcome = { id: string; error?: string; overflow?: number; controlHints?: number };
 type Summary = { screens: Outcome[]; overflowingWidths?: number[]; transitions?: Edge[] };
 export interface Poll {
   revision: number;
@@ -48,7 +60,7 @@ export interface State extends Poll {
   engine: Engine;
   flow?: Journey;
   cards: Capture[];
-  native: Array<{ id: string; app: string }>;
+  native: Array<{ id: string; app: string; preview?: boolean }>;
   history: Array<{ action: Step['action'] | 'open'; events: Outcome[] }>;
   scan?: {
     id: string;

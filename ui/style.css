@@ -558,3 +558,116 @@ dialog:has(.setup) {
     font-size: 36px;
   }
 }
+.platforms {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.platforms span {
+  color: var(--mint);
+  border-left: 1px solid var(--border);
+  padding-left: 12px;
+}
+.platforms button {
+  background: #182636;
+  border-color: #35485e;
+  color: #c8e3ff;
+}
+.platforms button:hover {
+  border-color: var(--mint);
+}
+.targetForm {
+  display: grid;
+  justify-content: stretch;
+  gap: 15px;
+}
+.targetForm fieldset {
+  display: grid;
+  gap: 8px;
+  border: 1px solid #344457;
+  border-radius: 12px;
+  padding: 15px;
+  min-width: 0;
+}
+.targetForm legend {
+  color: var(--mint);
+  font-weight: 650;
+}
+.targetForm input,
+.targetForm select {
+  width: 100%;
+  max-width: 100%;
+  margin-top: 5px;
+}
+.targetForm label {
+  display: block;
+  min-width: 0;
+}
+.appname {
+  padding: 0 16px 12px;
+  word-break: break-word;
+}
+@media (max-width: 570px) {
+  .platforms button {
+    width: 100%;
+  }
+}
+#live {
+  border: 1px solid #305c55;
+  background: #142c2b;
+  color: var(--mint);
+  padding: 0 14px;
+}
+#live[aria-pressed='true'] {
+  background: var(--mint);
+  color: #073b30;
+}
+#liveInfo {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+  align-items: center;
+  margin-bottom: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+#liveInfo select {
+  min-height: 44px;
+}
+#toolbar #pin {
+  margin-left: auto;
+}
+#toolbar #live {
+  margin-left: 0;
+}
+@media (max-width: 570px) {
+  #toolbar h2 {
+    display: none;
+  }
+  #toolbar #live {
+    padding: 0 6px;
+  }
+  #toolbar {
+    gap: 2px;
+  }
+}
+
+#result summary {
+  cursor: pointer;
+  color: var(--mint);
+  padding: 12px 0;
+}
+
+#toolbar {
+  flex-wrap: wrap;
+}
+@media (max-width: 740px) {
+  #toolbar #count {
+    display: none;
+  }
+  #toolbar button {
+    flex: 1 0 auto;
+  }
+}

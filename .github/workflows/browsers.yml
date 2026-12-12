@@ -1,0 +1,25 @@
+name: Browser journeys
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [checks/web.mjs, lib/web.js, .github/workflows/browsers.yml, docs/player.js, docs/index.html]
+permissions:
+  contents: read
+jobs:
+  web:
+    name: Web / ${{ matrix.engine }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npx playwright-core install --with-deps ${{ matrix.engine }}
+      - run: node checks/web.mjs ${{ matrix.engine }}

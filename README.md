@@ -1,25 +1,45 @@
 # Screenlab
 
-Visual testing for coding agents. Replay one task at 3 screen sizes with Playwright and MCP. Inspect screenshots and accessibility trees locally.
+Live UI development for web, iOS and Android. See all 3 platforms in one browser as Claude Code or Codex stress-tests layouts, edits code and checks fixes.
 
-[![A Screenlab agent clicks Get started at three widths and verifies Installation on each screen. Open the interactive replay.](docs/replay.gif)](https://abelo9996.github.io/screenlab/)
+[![Compare Android Settings, Playwright on the web and an iOS Simulator appearance change in separate recorded runs.](docs/platforms.gif)](https://abelo9996.github.io/screenlab/)
 
 ```sh
-npm ci && npm run ui -- https://playwright.dev/
+npm ci && npm run ui
 ```
 
-[All 3 screens reached Installation](docs/VERIFY.md) · [Scrub the replay](https://abelo9996.github.io/screenlab/) · [Watch in HD](https://abelo9996.github.io/screenlab/screenlab.mp4)
+[3 browser engines passed the web journey](https://github.com/Abelo9996/screenlab/actions/runs/48934248000) · [Native runs](https://github.com/Abelo9996/screenlab/actions/runs/48934248031) · [Scrub the replay](https://abelo9996.github.io/screenlab/) · [Web GIF](docs/replay.gif) · [Web demo in HD](https://abelo9996.github.io/screenlab/screenlab.mp4)
 
-## Watch your agent work
+## Watch a change from code to screen
 
-Run the command from the repository with Node 22.12+ and Chrome, Edge or Playwright Chromium. The [browser workspace](http://127.0.0.1:4179) opens automatically. Run `npm run ui` without a URL for the [start screen](docs/welcome.png). No account or API key required. If a browser is missing, run `npx playwright-core install chromium`.
+1. **Connect your work.** Paste your dev server URL or open the native device picker. Your existing tools build and hot-reload the app.
+2. **Turn on Live view.** Keep the current screen open as you or your agent edits code. Pin a baseline to compare an edit. Focus one device to follow only that screen.
+3. **Give the agent a task.** Choose **Connect agent**, then **Agent task**. Copy a **Review only** or **Fix and verify** prompt for your current screens. Screenlab provides screenshots, accessibility trees and interactions. The coding agent makes the source changes.
+4. **Verify the fix.** Compare the updated screens and replay the original journey, including previously sampled widths.
 
-1. **Pin baseline**. Choose **Click**, enter `Get started` and run it on all screens. Click a capture to tap one screen. Choose **Focus** to enlarge it and target its controls.
-2. **Compare** the two states. Inspect the accessibility tree, console errors and possible sources of horizontal overflow.
-3. **Scan widths** on your own development site. When overflow appears or disappears between samples, Screenlab narrows the transition to adjacent pixels.
-4. Edit your source, then **Replay**. The lab starts fresh web contexts, repeats the journey and checks the sampled widths again. Export the journey to run it later.
+> Open the navigation on each connected target. Check for clipped controls and hard-to-tap buttons. Scan the web page from 320 to 600 pixels. Show me the worst case, make the smallest source edit that fixes it, then refresh the screens and verify the same path.
 
-[See the dashboard in action](docs/demo.gif) · [Inspect the full-size workspace](docs/workspace.png)
+Live view takes new captures at a selected interval. It does not repeat actions or reload a page. Use your existing dev server, rebuild or reload tools to deliver the code changes. [How live updates work](docs/LIVE.md)
+
+## Choose your targets
+
+| Target | What runs | What you can check |
+|---|---|---|
+| **Web** | Chromium, Firefox or WebKit via Playwright | Click, fill, scroll, press keys, assert visible elements and find the widths where overflow starts |
+| **iOS** | Xcode Simulator on macOS with an installed app | Watch the running app and compare screenshots. Interactive control is experimental |
+| **Android** | Android Emulator or an authorized ADB test device | Inspect the UI tree, tap controls, fill fields, scroll and check labels |
+
+Open **iOS Simulator · Android Emulator** to select connected devices and enter a bundle ID or package name. Include a web URL to run them together. Leave the URL empty for a native-only session. The dashboard shows captures after each step. The host runs the browsers and simulators.
+
+The web demo uses **390 × 844** (phone), **768 × 1024** (tablet) and **1366 × 860** (laptop) CSS pixels. Change them in **Viewports** or define up to six sizes in a [journey file](docs/playwright.json). These are resizable web viewports. Only attached native targets run iOS or Android code.
+
+[Device setup](docs/DEVICES.md) · [Platform verification](docs/VERIFY.md) · [CI and JUnit](docs/CI.md)
+
+## Try the workspace
+
+Use Node 22.12+ and a supported browser. The command above opens the [local workspace](http://127.0.0.1:4179) from your checkout. If needed, run `npx playwright-core install chromium`. Screenlab works without an AI account.
+
+Choose **Try web demo**, then **Click** and enter `Get started`. Inspect the screens together or click a capture to tap one screen. [Workspace screenshot](docs/workspace.png) · [Start screen](docs/welcome.png)
 
 ## Keep the preview in your terminal
 
@@ -53,16 +73,23 @@ node bin/screenlab.js send '{"op":"scan","scan":{"target":"phone"}}' --out .scre
 node bin/screenlab.js send '{"op":"replay"}' --out .screenlab/after --strict
 ```
 
-Each output directory contains PNGs for available captures, a journey file and a JSON report. Use a different directory for each run. Exit code 1 signals an error and 2 signals overflow under `--strict`.
+Each output directory contains PNGs for available captures, a journey file, a JSON report and JUnit XML. Use a different directory for each run. Exit code 1 signals an error and 2 signals overflow under `--strict`.
 
-## Native previews · experimental
+## Run web and native apps together
 
 Run `node bin/screenlab.js devices` to list simulator states and Android connections. Add `--json` for automation.
 
-[Connect an iOS Simulator or Android emulator](docs/DEVICES.md) with an explicit test app. The browser displays screenshots from the attached device. The host runs the emulator. Native adapters have contract tests only.
+Substitute your test devices and installed app identifiers. Omit any platform you do not need.
+
+```sh
+npm run ui -- http://localhost:3000 --native ios-preview:UDID:org.example.app --native android:SERIAL:org.example.app
+```
+
+Select **All screens** to interact by shared text on interactive targets. iOS preview stays view only. When labels differ, use a specific target for each step. A failed step stops further interactions on that target while the others continue.
 
 ## Limits
 
+- Native integrations are experimental. iOS preview uses Simulator screenshots. The separate XCTest control path failed to connect in CI.
 - Web previews use browser viewport sizes. They cannot prove native keyboard, safe area or OS behavior. [Web integration tests passed on Linux, macOS and Windows](https://github.com/Abelo9996/screenlab/actions/workflows/test.yml).
 - “Fits” means the document has at most 1 CSS pixel of horizontal overflow. It can still have clipped content, overlaps or broken controls. Sampling can miss narrow ranges. Scanning resizes a running page, which can change state.
 - Use trusted test apps and data. Replays repeat side effects. Native relaunches preserve app data. The loopback service trusts local processes. Screenshots, logs and journeys may contain secrets. Review them before sharing or sending them to an agent.

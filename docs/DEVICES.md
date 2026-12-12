@@ -7,16 +7,28 @@ Run `node bin/screenlab.js devices` to check the host before connecting. Use `--
 - For iOS use a macOS host with Xcode, its command line tools and a booted Simulator. Find its UDID with `xcrun simctl list devices booted`.
 - For Android use the Android SDK, an emulator and an authorized ADB connection. Find the serial with `adb devices`.
 
+## Browser setup
+
+Run `npm run ui` and choose **iOS Simulator · Android Emulator**. The picker lists booted simulators and authorized Android transports. Select a dedicated device and enter the installed app’s identifier. Add a web URL for a combined session, or leave it blank. Select **Open selected targets**. Changing targets replaces the current session, so export your journey first.
+
+Device selection is available from the local dashboard. MCP clients can interact with targets you have connected. Imported journeys never choose devices for you.
+
+**iOS mode** defaults to live preview. Screenlab launches the app with Xcode’s simctl and captures the visible simulator display, including other apps if you switch. Use Live view and change the app in Simulator. This mode has no automation tree, skips group interactions and rejects direct taps. Select Interactive only to try the experimental XCTest bridge.
+
+## Terminal setup
+
 Substitute your own identifiers in these examples.
 
 ```sh
+npm start -- --native ios-preview:SIMULATOR_UDID:org.example.test
+# For interactive control instead
 npm start -- --native ios:SIMULATOR_UDID:org.example.test
 npm start -- --native android:EMULATOR_SERIAL:org.example.test
 ```
 
-Supply both flags to connect both platforms. Add a web URL as the first argument after `--` to compare with a website. Native targets are named `ios` and `android`. Provide the flags again when importing a journey on another host.
+Supply one iOS flag and the Android flag to connect both platforms. Add a web URL as the first argument after `--` to compare with a website. Native targets are named `ios` and `android`. Provide the flags again when importing a journey on another host.
 
-## Verify the connection
+## Verify an interactive connection
 
 1. Confirm the named test app opens. Compare the visible screen with its capture and inspect the interactive accessibility tree.
 2. Select one native target, click a known label, then expect a unique label on the next screen. Check the screenshot as well as the assertion.

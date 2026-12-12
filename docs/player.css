@@ -324,3 +324,35 @@ figcaption {
     border-radius: 8px;
   }
 }
+
+nav {
+  display: flex;
+  gap: 10px;
+  margin: 0 0 20px;
+}
+nav [aria-pressed='true'] {
+  background: #143331;
+  color: var(--mint);
+  border-color: #32735f;
+}
+.android {
+  width: 15cqw;
+}
+.ios {
+  width: 15.36cqw;
+}
+.ios .pulse {
+  display: none;
+}
+.tour .caption {
+  font-size: 1.28cqw;
+}
+.tour h1 {
+  font-size: 4.35cqw;
+}
+.tour #screens {
+  gap: 4cqw;
+}
+.tour .frame {
+  border-color: #101825;
+}

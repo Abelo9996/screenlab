@@ -51,3 +51,23 @@ test('missing SDKs give actionable guidance without claiming success', async () 
   assert.match(report.android.hint, /Platform-Tools/);
   assert.doesNotMatch(describe(report), /--native/);
 });
+
+import { targets } from '../lib/targets.js';
+test('browser can only attach checked, connected devices and app identifiers', async () => {
+  const lookup = async () => ({
+    ios: { devices: [{ id: 'sim-1', connected: true }] },
+    android: { devices: [{ id: 'emulator-5554', connected: false }] },
+  });
+  const pick = { platform: 'ios', device: 'sim-1', app: 'com.apple.Preferences' };
+  assert.deepEqual(await targets([pick], lookup), ['ios:sim-1:com.apple.Preferences']);
+  assert.deepEqual(await targets([{ ...pick, preview: true }], lookup), [
+    'ios-preview:sim-1:com.apple.Preferences',
+  ]);
+  assert.deepEqual(await targets([], lookup), []);
+  await assert.rejects(targets([pick, pick], lookup));
+  await assert.rejects(targets([{ ...pick, app: '--unsupported' }], lookup));
+  await assert.rejects(
+    targets([{ ...pick, platform: 'android', device: 'emulator-5554' }], lookup),
+    /no longer connected/,
+  );
+});
