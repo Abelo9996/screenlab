@@ -12,27 +12,42 @@
       >Screenlab
     </h1>
     <span id="engine"></span><span id="status" role="status">Connecting</span>
+    <button id="connect">Connect agent</button>
   </header>
   <main>
     <form id="open">
       <input
         id="url"
-        type="url"
-        placeholder="https://www.wikipedia.org/"
+        type="text"
+        inputmode="url"
+        spellcheck="false"
+        placeholder="Paste a website or localhost:3000"
         aria-label="Website URL"
         autocomplete="off"
       />
       <button type="button" id="sizes">Viewports</button><button class="primary">Open lab ↗</button>
     </form>
     <p id="error" role="alert" hidden></p>
-    <div class="line">
+    <div class="line" id="toolbar" hidden>
       <h2>Workspace</h2>
       <small id="count"></small><button id="pin">Pin baseline</button
       ><button id="replay">↻ Replay</button>
     </div>
     <p id="change" hidden></p>
+    <div id="busy" role="status" hidden>Preparing screens…</div>
     <div id="wall"></div>
-    <form id="action">
+    <div id="welcome" hidden>
+      <div>
+        <small>LOCAL BROWSER LAB</small>
+        <h2>See what your <br />agent sees.</h2>
+        <p>Open your site at three widths. Run the same steps together, or focus on a single screen.</p>
+        <button class="primary" id="demo">Try Playwright ↗</button>
+        <button id="import">Import journey</button>
+      </div>
+      <img src="/preview.png" alt="Example recorded journey across phone, tablet and laptop" />
+    </div>
+    <p id="guide" hidden></p>
+    <form id="action" hidden>
       <select id="target" aria-label="Target"></select>
       <select id="actionType" aria-label="Action">
         <option value="click">Click</option>
@@ -50,7 +65,7 @@
       </select>
       <button class="primary">Run step →</button>
     </form>
-    <section>
+    <section id="tools" hidden>
       <article>
         <div class="line">
           <h2>Journey</h2>

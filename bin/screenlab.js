@@ -2,6 +2,7 @@
 import { parseArgs } from 'node:util';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { setup, showBrowser } from '../lib/setup.js';
 import { Lab } from '../lib/lab.js';
 import { serve, send } from '../lib/server.js';
 
@@ -10,6 +11,7 @@ async function main() {
     allowPositionals: true,
     options: {
       json: { type: 'boolean' },
+      start: { type: 'boolean' },
       watch: { type: 'boolean' },
       target: { type: 'string' },
       color: { type: 'boolean' },
@@ -29,7 +31,8 @@ screenlab run [URL] [--journey file.json] [--out directory] [--strict]
 screenlab send '{"op":"state"}' [--out directory]
 screenlab view [--watch] [--target phone] [--color] [--port 4179]
 screenlab ui [URL]
-screenlab mcp [--port 4179]
+screenlab setup [claude|codex|json] [--port 4179]
+screenlab mcp [--start] [--port 4179]
 Add --native ios:UDID:bundle.id or --native android:SERIAL:package.name to serve or run.`);
     return;
   }
@@ -41,15 +44,20 @@ Add --native ios:UDID:bundle.id or --native android:SERIAL:package.name to serve
   }
   const port = Number(v.port);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('Invalid port');
+  if (p[0] === 'setup') {
+    const options = setup(port);
+    if (p[1] && !['claude', 'codex', 'json'].includes(p[1])) throw Error('Choose claude, codex or json');
+    console.log(p[1] ? options[p[1]] : options.claude + '\n' + options.codex);
+    return;
+  }
   if (p[0] === 'view')
     return (await import('../lib/terminal.js')).view({
       port,
       target: v.target,
-      json: { type: 'boolean' },
       watch: v.watch,
       color: v.color ?? (!!process.stdout.isTTY && !('NO_COLOR' in process.env)),
     });
-  if (p[0] === 'mcp') return (await import('../lib/mcp.js')).connect(port);
+  if (p[0] === 'mcp') return (await import('../lib/mcp.js')).connect(port, v.start);
   async function report(state) {
     const dir = v.out;
     if (dir) await mkdir(dir, { recursive: true, mode: 0o700 });
@@ -84,13 +92,24 @@ Add --native ios:UDID:bundle.id or --native android:SERIAL:package.name to serve
   const flow = v.journey ? JSON.parse(await readFile(v.journey, 'utf8')) : {};
   if (url) flow.url = url;
   try {
-    if (batch || url || v.journey || v.native?.length) await lab.run({ op: 'open', flow });
+    if (batch) await lab.run({ op: 'open', flow });
     if (batch) {
       await report(lab.state());
       await lab.close();
       return;
     }
-    const handle = await serve(lab, port);
+    let handle;
+    try {
+      handle = await serve(lab, port);
+    } catch (e) {
+      if (e.code !== 'EADDRINUSE' || p[0] !== 'ui' || url || v.journey || v.native?.length) throw e;
+      if ((await send(port, { op: 'poll' })).service !== 'screenlab') throw e;
+      const existing = 'http://127.0.0.1:' + port;
+      console.log('Screenlab  ' + existing);
+      showBrowser(existing);
+      return;
+    }
+    if (p[0] === 'ui') showBrowser(handle.url);
     console.log('Screenlab  ' + handle.url);
     async function stop() {
       handle.server.close();
@@ -98,6 +117,14 @@ Add --native ios:UDID:bundle.id or --native android:SERIAL:package.name to serve
     }
     process.once('SIGINT', stop);
     process.once('SIGTERM', stop);
+    if (url || v.journey || v.native?.length) {
+      try {
+        await lab.run({ op: 'open', flow });
+      } catch (e) {
+        handle.server.close();
+        throw e;
+      }
+    }
   } catch (e) {
     await lab.close();
     throw e;

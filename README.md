@@ -5,16 +5,16 @@ Visual testing for coding agents. Replay one task at 3 screen sizes with Playwri
 [![A Screenlab agent clicks Get started at three widths and verifies Installation on each screen. Open the interactive replay.](docs/replay.gif)](https://abelo9996.github.io/screenlab/)
 
 ```sh
-npm ci && npm start -- https://playwright.dev/
+npm ci && npm run ui -- https://playwright.dev/
 ```
 
 [All 3 screens reached Installation](docs/VERIFY.md) · [Scrub the replay](https://abelo9996.github.io/screenlab/) · [Watch in HD](https://abelo9996.github.io/screenlab/screenlab.mp4)
 
 ## Watch your agent work
 
-Run the command from the repository with Node 22.12+ and Chrome, Edge or Playwright Chromium. Open [the workspace](http://127.0.0.1:4179). No account or API key required. If a browser is missing, run `npx playwright-core install chromium`.
+Run the command from the repository with Node 22.12+ and Chrome, Edge or Playwright Chromium. The [browser workspace](http://127.0.0.1:4179) opens automatically. Run `npm run ui` without a URL for the [start screen](docs/welcome.png). No account or API key required. If a browser is missing, run `npx playwright-core install chromium`.
 
-1. **Pin baseline**. Choose **Click**, enter `Get started` and run it on all screens. Click a capture directly to tap one screen.
+1. **Pin baseline**. Choose **Click**, enter `Get started` and run it on all screens. Click a capture to tap one screen. Choose **Focus** to enlarge it and target its controls.
 2. **Compare** the two states. Inspect the accessibility tree, console errors and possible sources of horizontal overflow.
 3. **Scan widths** on your own development site. When overflow appears or disappears between samples, Screenlab narrows the transition to adjacent pixels.
 4. Edit your source, then **Replay**. The lab starts fresh web contexts, repeats the journey and checks the sampled widths again. Export the journey to run it later.
@@ -35,7 +35,16 @@ Run `npm run view` in another terminal while the workspace is open. Press a numb
 
 ## Give an agent the same view
 
-Keep the workspace running. Start `node bin/screenlab.js mcp` as a stdio MCP server from this directory. The dashboard follows actions from the agent. [Tool inputs and connection guide](docs/AGENTS.md)
+Choose **Connect agent** in the browser. Pick Claude Code, Codex or another MCP client, then copy the setup command or JSON. The dialog also includes a read-only prompt to check the connection.
+
+Prefer the terminal? Print the setup command for your client from the checkout.
+
+```sh
+node bin/screenlab.js setup claude
+node bin/screenlab.js setup codex
+```
+
+Run the printed command for your client and restart the CLI. The first tool call starts a local workspace if needed. Open the URL in the tool result whenever you want to watch. [Connection guide and tool inputs](docs/AGENTS.md)
 
 Or use the CLI from another terminal.
 

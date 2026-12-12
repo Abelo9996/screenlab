@@ -103,9 +103,18 @@ test('MCP and dashboard share a journey, locate both boundaries, then verify a r
   };
   const first = await call('open', { flow });
   assert.match(first.cards[0].tree, /Show receipt/);
+  const compact = await client.callTool({ name: 'screenlab_state', arguments: { detail: 'summary' } });
+  assert.equal(compact.content.length, 1);
+  assert.equal(JSON.parse(compact.content[0].text).cards[0].tree, undefined);
   const page = await lab.browser.newPage({ viewport: { width: 375, height: 810 } });
   page.setDefaultTimeout(30000);
   await page.goto(url);
+  await page.click('#connect');
+  await page.waitForSelector('.setup');
+  await page.getByRole('button', { name: 'Codex', exact: true }).click();
+  assert.match(await page.locator('.copyBox pre').first().textContent(), /codex mcp add screenlab/);
+  await page.waitForSelector('#activity:text("Last MCP request")');
+  await page.keyboard.press('Escape');
   await page.click('#pin');
   assert.equal(await page.evaluate(() => document.body.scrollWidth), 375);
   const next = await call('act', { step: { action: 'click', text: 'Show receipt' } });

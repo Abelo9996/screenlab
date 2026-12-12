@@ -12,7 +12,8 @@ function button(label, fn) {
   b.onclick = fn;
   return b;
 }
-let state,
+let focusId,
+  state,
   baseline,
   pending = false,
   custom;
@@ -33,6 +34,14 @@ function error(e) {
 async function run(input) {
   if (pending) return;
   pending = true;
+  if (input.op !== 'state')
+    showBusy(
+      input.op === 'scan'
+        ? 'Finding overflow boundaries…'
+        : input.op === 'replay'
+          ? 'Replaying your journey…'
+          : 'Capturing screens…',
+    );
   error();
   $('status').textContent = input.op === 'scan' ? 'Scanning widths…' : 'Capturing…';
   document.querySelector('main').inert = true;
@@ -42,6 +51,7 @@ async function run(input) {
     error(e);
     $('status').textContent = 'Failed';
   } finally {
+    showBusy();
     pending = false;
     document.querySelector('main').inert = false;
   }
@@ -133,8 +143,30 @@ function card(c) {
     el('span', c.width ? c.width + ' × ' + c.height : 'No image', 'dims'),
     button(baseline ? 'Compare ↗' : 'Inspect ↗', () => inspect(c)),
   );
+  bar.append(
+    button(focusId ? 'All screens' : 'Focus', () => {
+      focusId = focusId ? null : c.id;
+      updateWall();
+      $('target').value = focusId || '';
+    }),
+  );
   box.append(head, frame, bar);
   return box;
+}
+function updateWall() {
+  const cards = state.cards.filter((c) => !focusId || focusId === c.id);
+  $('wall').classList.toggle('focused', !!focusId);
+  $('wall').replaceChildren(...cards.map(card));
+  $('guide').textContent = focusId
+    ? 'Focused on ' + focusId + '. Click the screenshot to tap. Use All screens to return.'
+    : 'Click a screenshot to tap one screen, or run a step across all screens below.';
+  if (state.cards.some((c) => c.error))
+    $('guide').textContent =
+      'A step failed. Check Journey below for details, then replay or remove the last step.';
+}
+function showBusy(label) {
+  $('busy').hidden = !label;
+  $('busy').textContent = label || '';
 }
 function render(data) {
   state = data;
@@ -142,16 +174,10 @@ function render(data) {
   $('status').textContent = data.busy ? 'Running…' : 'Local';
   if (document.activeElement !== $('url')) $('url').value = data.flow?.url || '';
   $('count').textContent = data.cards.length + ' screens';
-  $('wall').replaceChildren(...data.cards.map(card));
-  if (!data.cards.length) {
-    const empty = el('div', null, 'empty');
-    empty.append(
-      el('h2', 'See one site at three widths'),
-      el('p', 'Open a URL above or start with a live example.'),
-      button('Try Wikipedia ↗', () => run({ op: 'open', flow: { url: 'https://www.wikipedia.org/' } })),
-    );
-    $('wall').append(empty);
-  }
+  if (!data.cards.some((c) => c.id === focusId)) focusId = null;
+  $('welcome').hidden = !!data.cards.length;
+  for (const id of ['toolbar', 'guide', 'tools']) $(id).hidden = !data.cards.length;
+  updateWall();
   $('pin').textContent = baseline ? 'Clear baseline' : 'Pin baseline';
   list('target', ['', ...data.cards.map((c) => c.id)]);
   list('screen', data.flow?.screens.map((s) => s.id) || []);
@@ -220,7 +246,19 @@ function render(data) {
 }
 $('open').onsubmit = (e) => {
   e.preventDefault();
-  run({ op: 'open', flow: { url: $('url').value || undefined, screens: custom } });
+  const value = $('url').value.trim();
+  if (!value && !state?.native.length) {
+    $('url').focus();
+    return error(Error('Enter a URL or try the example.'));
+  }
+  const local = /^(localhost|127\.0\.0\.1|\[::1\])([:/]|$)/i.test(value);
+  const url = !value
+    ? undefined
+    : value.includes('://')
+      ? value
+      : (local ? 'http://' : 'https://') + value;
+  focusId = null;
+  run({ op: 'open', flow: { url, screens: custom } });
 };
 $('sizes').onclick = () => {
   const form = el('form');
@@ -312,6 +350,14 @@ async function poll() {
     if (pending) return;
     const r = await api({ op: 'poll' });
     if (pending) return;
+    if (r.lastTool) {
+      const time = new Date(r.lastTool.time).toLocaleTimeString();
+      $('connect').textContent = 'Agent · ' + r.lastTool.op;
+      $('connect').title = 'Last MCP request at ' + time;
+      if ($('activity'))
+        $('activity').textContent = 'Last MCP request: ' + r.lastTool.op + ' at ' + time;
+    }
+    showBusy(r.busy ? 'Working on the next capture…' : null);
     if (r.busy) $('status').textContent = 'Running…';
     else if (state?.revision !== r.revision || $('status').textContent === 'Disconnected')
       await run({ op: 'state' });
@@ -323,3 +369,79 @@ async function poll() {
   }
 }
 poll();
+$('demo').onclick = () => run({ op: 'open', flow: { url: 'https://playwright.dev/', screens: custom } });
+$('import').onclick = () => $('file').click();
+function copyBox(content, label) {
+  const box = el('div', null, 'copyBox');
+  const code = el('pre', content);
+  code.tabIndex = 0;
+  const copy = button(label, async () => {
+    try {
+      await navigator.clipboard.writeText(content);
+      copy.textContent = 'Copied ✓';
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      copy.textContent = 'Selected · copy manually';
+    }
+  });
+  box.append(code, copy);
+  return box;
+}
+$('connect').onclick = async () => {
+  try {
+    const settings = await api({ op: 'setup' });
+    const pane = el('div', null, 'setup');
+    const tabs = el('div', null, 'tabs'),
+      instructions = el('div');
+    const activity = el('p', 'Waiting for the first MCP tool call…', 'good');
+    activity.id = 'activity';
+    const choices = [
+      ['claude', 'Claude Code'],
+      ['codex', 'Codex'],
+      ['json', 'Other MCP'],
+    ];
+    function select(key) {
+      for (const [i, tab] of [...tabs.children].entries())
+        tab.setAttribute('aria-pressed', String(choices[i][0] === key));
+      const help =
+        key === 'claude'
+          ? 'Run in the project you want to test. Claude Code saves this locally for that project.'
+          : key === 'codex'
+            ? 'Run once to register Screenlab in your Codex user configuration.'
+            : 'Merge this entry into your client’s MCP configuration.';
+      instructions.replaceChildren(
+        el('h3', key === 'json' ? '1. Add the server' : '1. Run in ' + settings.shell),
+        el('p', help),
+        copyBox(settings[key], key === 'json' ? 'Copy JSON' : 'Copy command'),
+        el('h3', '2. Restart your CLI and try this prompt'),
+        copyBox(
+          'Use screenlab_state with detail "summary". Tell me which screens are open and give me the workspace URL. Do not change anything.',
+          'Copy prompt',
+        ),
+        activity,
+      );
+    }
+    for (const [key, name] of choices) tabs.append(button(name, () => select(key)));
+    select('claude');
+    pane.append(
+      el('h2', 'Connect an agent'),
+      el(
+        'p',
+        'One shared workspace at ' +
+          location.origin +
+          '. Your client can see captures and perform actions. Use test data only.',
+      ),
+      tabs,
+      instructions,
+    );
+    $('detail').replaceChildren(pane);
+    dialog.showModal();
+    dialog.scrollTop = 0;
+  } catch (e) {
+    error(e);
+  }
+};
