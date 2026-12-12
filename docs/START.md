@@ -36,6 +36,14 @@ screenlab dev ios --install ./build/App.app --live-url http://127.0.0.1:5173
 
 Screenlab changes server.url in a temporary copy of the simulator app and deletes that copy after installation. The installed app continues to load that URL until you reinstall without the flag. Only point it at code you trust because the page can use native plugins.
 
+For Android hot reload, use the same flag from the project root after `npx cap sync android`:
+
+```sh
+screenlab dev android --live-url http://127.0.0.1:5173
+```
+
+Screenlab builds the debug APK with a temporary Gradle init script. It overlays a debug-only capacitor.config.json with server.url and a manifest that allows cleartext HTTP. Both live in a temporary folder that is deleted after the build, so tracked files never change. It then runs `adb reverse` so 127.0.0.1 inside the emulator reaches your dev server. Rebuild without the flag to go back to bundled assets. Serve pages with `Cache-Control: no-cache`, as Vite and most dev servers do. Otherwise the WebView can keep an old page across relaunches and a replay compares stale code.
+
 On a sparse iOS tree, AXe 2.2.0 can expose visible WebKit controls. Look for rows with `web:true`. Try click, expect or fill with a unique exact label. Fill types at the cursor. Static page text, custom controls and covered fields may be missing. Use the screenshot, tap and type, or open the URL separately in a web screen. That browser has separate cookies and storage.
 
 ## Native prerequisites and fallback

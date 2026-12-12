@@ -69,6 +69,7 @@ AXe uses points. Divide screenshot pixels by card.scale. See docs/AGENTS.md for 
     return console.log(`screenlab dev [web|ios|android] [--port 4179] [--headless] [--max-steps 60]
 Run from the project root. Use --app ID for an installed app or --install PATH for a Simulator .app or APK.
 iOS: --scheme NAME, --preview (view only), --live-url http://127.0.0.1:5173 (temporary Capacitor build).
+Android: --live-url http://127.0.0.1:5173 builds a debug APK with a temporary config overlay and forwards the port.
 screenlab stop [--port 4179] [--keep-device] closes the lab and shuts down a simulator it booted.`);
   if (v.help) {
     console.log(`screenlab [URL] [--port 4179] [--engine chromium|firefox|webkit]
@@ -212,7 +213,7 @@ Add --native ios-axe:UDID:bundle.id (interactive), --native ios-preview:UDID:bun
   if (p[0] === 'dev') {
     const platform = p[1] || { Xcode: 'ios', Android: 'android' }[project().framework] || 'web';
     if (!['web', 'android', 'ios'].includes(platform)) throw Error('Choose web, android or ios');
-    if (v['live-url'] && platform !== 'ios') throw Error('Use dev ios for --live-url');
+    if (v['live-url'] && platform === 'web') throw Error('Use dev ios or dev android for --live-url');
     if (platform === 'web') {
       dev = startWeb(project().web);
       const stop = () => {

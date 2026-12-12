@@ -125,3 +125,30 @@ test('Android wait stable returns once two frames match and fails on endless mot
   let n = 0;
   await assert.rejects(native.untilStable(async () => Buffer.from(String(n++)), 50, 5), /stabilize/);
 });
+
+test('Android live overlay points a debug build at the dev server without touching the project', async () => {
+  const { liveOverlay } = await import('../lib/android.js');
+  const { mkdtemp, mkdir, writeFile, readFile, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const root = await mkdtemp(join(tmpdir(), 'walk-'));
+  const assets = join(root, 'app', 'src', 'main', 'assets');
+  await mkdir(assets, { recursive: true });
+  const original = JSON.stringify({ appId: 'org.example.walk', webDir: 'www' });
+  await writeFile(join(assets, 'capacitor.config.json'), original);
+  const overlay = await liveOverlay('http://127.0.0.1:5199', root);
+  try {
+    assert.equal(overlay.port, '5199');
+    assert.deepEqual(overlay.args, ['--init-script', join(overlay.dir, 'live.gradle')]);
+    const config = JSON.parse(await readFile(join(overlay.dir, 'assets', 'capacitor.config.json'), 'utf8'));
+    assert.deepEqual(config.server, { url: 'http://127.0.0.1:5199/', cleartext: true });
+    assert.match(await readFile(join(overlay.dir, 'AndroidManifest.xml'), 'utf8'), /usesCleartextTraffic="true"/);
+    assert.match(await readFile(join(overlay.dir, 'live.gradle'), 'utf8'), /sourceSets\.debug\.manifest\.srcFile/);
+    assert.equal(await readFile(join(assets, 'capacitor.config.json'), 'utf8'), original);
+    await assert.rejects(liveOverlay('http://192.168.1.5:5199', root), /loopback/);
+    await assert.rejects(liveOverlay('http://127.0.0.1:5199', join(root, 'missing')), /cap sync android/);
+  } finally {
+    await rm(overlay.dir, { recursive: true, force: true });
+    await rm(root, { recursive: true, force: true });
+  }
+});
