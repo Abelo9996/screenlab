@@ -1,29 +1,37 @@
 # Screenlab
 
-Visual testing workspace for coding agents. Compare 3 web sizes, inspect iOS and Android, and replay failures with Playwright. Local by default.
+Visual testing for coding agents. Replay one task at 3 screen sizes with Playwright and MCP. Inspect screenshots and accessibility trees locally.
 
-![One Get started click opens the Playwright installation guide on phone, tablet and laptop. The phone comparison shows both pages.](docs/demo.gif)
+[![A Screenlab agent clicks Get started at three widths and verifies Installation on each screen. Open the interactive replay.](docs/replay.gif)](https://abelo9996.github.io/screenlab/)
 
 ```sh
 npm ci && npm start -- https://playwright.dev/
 ```
 
-[One click reached Installation at all 3 widths](docs/playwright.json) in the recorded run. [Still image](docs/workspace.png) · [Reproduce it](docs/VERIFY.md)
+[All 3 screens reached Installation](docs/VERIFY.md) · [Scrub the replay](https://abelo9996.github.io/screenlab/) · [Watch in HD](https://abelo9996.github.io/screenlab/screenlab.mp4)
 
 ## Watch your agent work
 
-From this private checkout, use Node 22.12+ and Chrome, Edge or Playwright Chromium. Open [the workspace](http://127.0.0.1:4179). No account or API key required. If a browser is missing, run `npx playwright-core install chromium`.
+Run the command from the repository with Node 22.12+ and Chrome, Edge or Playwright Chromium. Open [the workspace](http://127.0.0.1:4179). No account or API key required. If a browser is missing, run `npx playwright-core install chromium`.
 
 1. **Pin baseline**. Choose **Click**, enter `Get started` and run it on all screens. Click a capture directly to tap one screen.
 2. **Compare** the two states. Inspect the accessibility tree, console errors and possible sources of horizontal overflow.
 3. **Scan widths** on your own development site. When overflow appears or disappears between samples, Screenlab narrows the transition to adjacent pixels.
 4. Edit your source, then **Replay**. The lab starts fresh web contexts, repeats the journey and checks the sampled widths again. Export the journey to run it later.
 
+[See the dashboard in action](docs/demo.gif) · [Inspect the full-size workspace](docs/workspace.png)
+
 ## Keep the preview in your terminal
 
 Run `npm run view` in another terminal while the workspace is open. Press a number to focus one screen, **0** for all screens or **q** to leave. You can also embed a panel in your own Node CLI or run just the browser UI.
 
-[Watch the browser and terminal together](docs/terminal.gif) · [Embed Screenlab in a CLI](docs/TERMINAL.md)
+<details>
+<summary>See the browser and terminal side by side</summary>
+
+![Screenlab’s terminal follows a phone and then all three screens as the browser opens the Playwright guide.](docs/terminal.gif)
+
+[Embed Screenlab in a CLI](docs/TERMINAL.md)
+</details>
 
 ## Give an agent the same view
 
@@ -44,7 +52,7 @@ Each output directory contains PNGs for available captures, a journey file and a
 
 ## Limits
 
-- Web previews use browser viewport sizes. They cannot prove native keyboard, safe area or OS behavior. Chrome on macOS is verified locally. Linux and Windows checks are pending.
+- Web previews use browser viewport sizes. They cannot prove native keyboard, safe area or OS behavior. [Web integration tests passed on Linux, macOS and Windows](https://github.com/Abelo9996/screenlab/actions/workflows/test.yml).
 - “Fits” means the document has at most 1 CSS pixel of horizontal overflow. It can still have clipped content, overlaps or broken controls. Sampling can miss narrow ranges. Scanning resizes a running page, which can change state.
 - Use trusted test apps and data. Replays repeat side effects. Native relaunches preserve app data. The loopback service trusts local processes. Screenshots, logs and journeys may contain secrets. Review them before sharing or sending them to an agent.
 
