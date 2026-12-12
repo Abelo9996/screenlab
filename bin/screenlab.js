@@ -58,6 +58,7 @@ Evidence: screen filters details. detail = full | tree | image | summary. Use --
 Actions: ${actions.join(', ')}. Use step.target to scope actions.
 screenlab send '{"op":"state","refresh":true,"detail":"tree","screen":"ios"}'
 screenlab send '{"op":"refresh","target":"ios","detail":"image"}' --out frames
+screenlab send '{"op":"act","step":{"action":"tap","text":"Continue"}}'
 screenlab send '{"op":"act","step":{"target":"ios","action":"tap","x":120,"y":210}}'
 screenlab send '{"op":"act","step":{"target":"ios","action":"type","value":"Ada"}}'
 screenlab send '{"op":"act","step":{"target":"ios","action":"swipe","x":180,"y":600,"endX":180,"endY":200,"ms":350}}'

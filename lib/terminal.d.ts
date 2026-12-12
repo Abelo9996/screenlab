@@ -36,7 +36,9 @@ export type Step = { target?: string } & (
         | 'large-text'
         | 'default-text';
     }
-  | { action: 'inspect' }
+  | { action: 'inspect' | 'see' }
+  | ({ action: 'tap' } & Locator)
+  | ({ action: 'type'; value: string } & Locator)
 );
 export type Scan = { target: string; from?: number; to?: number; step?: number };
 export type Journey = { url?: string; screens?: Viewport[]; steps?: Step[]; scan?: Scan };
