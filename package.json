@@ -1,8 +1,9 @@
 {
   "name": "screenlab",
   "version": "0.1.0",
-  "description": "Live UI development for web, iOS and Android with coding agents",
+  "description": "Give Claude Code or Codex eyes on your app: web, iOS Simulator and Android Emulator side by side, over MCP.",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "bin": {
     "screenlab": "bin/screenlab.js"
