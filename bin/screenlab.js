@@ -23,6 +23,7 @@ async function main() {
     allowPositionals: true,
     options: {
       version: { type: 'boolean', short: 'V' },
+      yes: { type: 'boolean', short: 'y' },
       'max-steps': { type: 'string' },
       'keep-device': { type: 'boolean' },
       'live-url': { type: 'string' },
@@ -80,6 +81,7 @@ screenlab send '{"op":"state"}' [--out directory]
 screenlab view [--watch] [--target phone] [--color] [--port 4179]
 screenlab ui [URL]
 screenlab setup [claude|codex|json] [--port 4179]
+screenlab setup android [--yes]   install SDK tools and an emulator image (opt-in, several GB)
 screenlab mcp [--start] [--port 4179]
 Add --native ios-axe:UDID:bundle.id (interactive), --native ios-preview:UDID:bundle.id (view only), --native ios:UDID:bundle.id or --native android:SERIAL:package.name to serve or run.`);
     return;
@@ -92,7 +94,12 @@ Add --native ios-axe:UDID:bundle.id (interactive), --native ios-preview:UDID:bun
         : Object.entries(report)
             .map(
               ([k, value]) =>
-                k.padEnd(12) + (Array.isArray(value) ? value.join(' ') : (value ?? 'Unknown')),
+                k.padEnd(13) +
+                (k === 'androidSetup'
+                  ? '\n  ' + value.join('\n  ')
+                  : Array.isArray(value)
+                    ? value.join(' ')
+                    : (value ?? 'Unknown')),
             )
             .join('\n'),
     );
@@ -112,9 +119,32 @@ Add --native ios-axe:UDID:bundle.id (interactive), --native ios-preview:UDID:bun
   const port = Number(v.port);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('Invalid port');
   if (p[0] === 'agent') return (await import('../lib/agent.js')).agent(p[1], v.fix, port);
+  if (p[0] === 'setup' && p[1] === 'android') {
+    if (!v.yes) {
+      const { androidReport } = await import('../lib/android.js');
+      const { steps } = androidReport();
+      console.log(
+        steps.length
+          ? 'Downloads several GB. Run again with --yes to execute:\n  ' + steps.join('\n  ')
+          : 'Android tools ready. Run screenlab boot android.',
+      );
+      return;
+    }
+    const { setupAndroid, shell } = await import('../lib/android.js');
+    const id = await setupAndroid({
+      exec: shell,
+      boot: (found) => {
+        if (found) sdkPaths(found);
+        return boot('android');
+      },
+    });
+    console.log(id);
+    return;
+  }
   if (p[0] === 'setup') {
     const options = setup(port);
-    if (p[1] && !['claude', 'codex', 'json'].includes(p[1])) throw Error('Choose claude, codex or json');
+    if (p[1] && !['claude', 'codex', 'json'].includes(p[1]))
+      throw Error('Choose claude, codex, json or android');
     console.log(p[1] ? options[p[1]] : options.claude + '\n' + options.codex);
     return;
   }
@@ -215,7 +245,10 @@ Add --native ios-axe:UDID:bundle.id (interactive), --native ios-preview:UDID:bun
       try {
         await lab.close();
       } finally {
-        if (owned && !keepDevice) await runTool('xcrun', ['simctl', 'shutdown', owned]);
+        if (owned && !keepDevice)
+          await (/^emulator-\d+$/.test(owned)
+            ? runTool('adb', ['-s', owned, 'emu', 'kill'])
+            : runTool('xcrun', ['simctl', 'shutdown', owned]));
       }
     })();
     return closing;
