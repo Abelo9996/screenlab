@@ -29,3 +29,13 @@ The terminal viewer follows changes to shared state. It does not start its own c
 Web reports show up to six visible controls per sample where a dimension falls below 24 CSS pixels or horizontal clipping appears likely. These are prompts for visual review. Inline links, intentional ellipses and custom controls can produce false positives or misses. Check spacing, wrapping and actual interaction before changing code. The **Fits** badge only checks document width. A scan reports sampled states and refines observed horizontal overflow transitions. It can miss a narrow interval between samples.
 
 For iOS preview, use the current screenshot and interact in Simulator. For interactive native targets, use screenshots and the interactive tree to inspect the app at the actual device size. A web resize cannot reproduce OS keyboards, permissions or system bars. Use dedicated test accounts. A connected agent can receive visible content and perform real actions.
+
+## Stream one screen
+
+Select **Focus → Stream**. Chromium pushes screencast frames. AXe provides an iOS JPEG feed. Android requests successive PNG frames over ADB, so its update rate depends on the device and transfer time. Firefox, WebKit and simctl preview use periodic Live view. Streaming pauses periodic checks. **Stop stream** takes a fresh capture for inspection. Hiding the tab ends the stream. Only the latest focused stream is active in a workspace.
+
+## Conditions and saved versions
+
+Choose **Conditions** to change the selected web viewport's orientation, theme, motion preference or connectivity. Slow network throttling needs Chromium. Return to online to clear it. AXe supports simulator appearance, text size and reduced motion. Android emulators support theme and font scale. These settings persist on the device, including after disconnecting. Restore them manually. The same actions can be recorded via MCP, for example `{"step":{"action":"simulate","target":"phone","value":"dark"}}`.
+
+**Timeline → Save now** keeps a screenshot set in this browser's IndexedDB. **Record changes** saves changed captures at most once every five seconds while the dashboard receives updates. It does not save video frames. Select a thumbnail to compare it with the same screen ID. The timeline keeps the latest 12 sets across projects on this port. **Clear all** deletes this browser's saved versions. Screen contents may be sensitive. Use Pin baseline instead for a temporary comparison.

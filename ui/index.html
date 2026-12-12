@@ -35,9 +35,11 @@
     <div class="line" id="toolbar" hidden>
       <h2>Workspace</h2>
       <button id="live" aria-pressed="false">▶ Live view</button> <small id="count"></small
-      ><button id="brief">Agent task</button><button id="pin">Pin baseline</button
-      ><button id="replay">↻ Replay</button>
+      ><button id="video" hidden>Stream</button><button id="timeline">Timeline</button
+      ><button id="conditions" hidden>Conditions</button><button id="brief">Agent task</button
+      ><button id="pin">Pin baseline</button><button id="replay">↻ Replay</button>
     </div>
+    <p id="videoStatus" role="status" hidden></p>
     <p id="change" hidden></p>
     <div id="busy" role="status" hidden>Preparing screens…</div>
     <div id="wall"></div>

@@ -341,9 +341,6 @@ nav [aria-pressed='true'] {
 .ios {
   width: 15.36cqw;
 }
-.ios .pulse {
-  display: none;
-}
 .tour .caption {
   font-size: 1.28cqw;
 }

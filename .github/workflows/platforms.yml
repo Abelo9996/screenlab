@@ -66,6 +66,11 @@ jobs:
       - name: Launch, inspect and navigate Settings
         if: matrix.platform == 'android'
         run: node checks/native.mjs ${{ matrix.platform }}
+      - name: Verify concurrent Chromium and Android video
+        if: matrix.platform == 'android'
+        run: |
+          npx playwright-core install chromium
+          node checks/connected.mjs android
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:

@@ -7,6 +7,21 @@ export type Step = { target?: string } & (
   | { action: 'key'; value: string }
   | { action: 'scroll'; value: 'up' | 'down' }
   | { action: 'tap'; target: string; x: number; y: number }
+  | {
+      action: 'simulate';
+      target: string;
+      value:
+        | 'light'
+        | 'dark'
+        | 'rotate'
+        | 'offline'
+        | 'online'
+        | 'slow-3g'
+        | 'reduce-motion'
+        | 'normal-motion'
+        | 'large-text'
+        | 'default-text';
+    }
   | { action: 'inspect' }
 );
 export type Scan = { target: string; from?: number; to?: number; step?: number };
@@ -36,6 +51,8 @@ export interface Capture {
   id: string;
   error?: string;
   runtime?: string;
+  emulator?: boolean;
+  axe?: boolean;
   preview?: boolean;
   refreshError?: string;
   title?: string;

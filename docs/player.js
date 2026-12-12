@@ -19,7 +19,7 @@ function pauseReplay() {
 const platforms = [
   ['android', 1080, 2400, 30, 36, 'Android · Settings'],
   ['laptop', 1366, 860, 14.4, 60.7, 'Web · Playwright'],
-  ['ios', 1206, 2622, 0, 0, 'iOS · Appearance'],
+  ['ios', 1206, 2622, 36, 36.7, 'iOS · Settings'],
 ];
 let panels = [],
   tour = false;

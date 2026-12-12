@@ -12,7 +12,9 @@ const [app, from, to] =
   platform === 'ios'
     ? ['com.apple.Preferences', 'General', 'About']
     : ['com.android.settings', 'Network & internet', 'Airplane mode'];
-const lab = new Lab({ native: [platform + ':' + device + ':' + app] });
+const lab = new Lab({
+  native: [(platform === 'ios' ? 'ios-axe' : platform) + ':' + device + ':' + app],
+});
 await mkdir('.screenlab/proof', { recursive: true });
 async function check(req, name) {
   const {
@@ -30,7 +32,7 @@ try {
   const initial = await check({ op: 'open', flow: {} }, 'open');
   const result = await check({ op: 'act', step: { action: 'click', text: from } }, 'click');
   const end = await check({ op: 'act', step: { action: 'expect', text: to } }, 'verified');
-  assert.notEqual(initial.image, end.image);
+  assert.ok(initial.image !== end.image);
   assert.notEqual(initial.tree, result.tree);
   console.log('Verified', from, '→', to);
 } finally {

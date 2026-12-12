@@ -33,6 +33,7 @@ function error(e) {
 }
 async function run(input) {
   if (pending) return;
+  if (feed && input.op !== 'state') stopStream();
   pending = true;
   if (input.op !== 'state')
     showBusy(
@@ -137,7 +138,7 @@ function inspect(c) {
   }
   if (c.logs?.length) detail.append(el('h2', 'Console errors'), el('pre', c.logs.join('\n')));
   detail.append(el('h2', 'Accessibility tree'), el('pre', c.tree || 'Unavailable'));
-  dialog.showModal();
+  if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
 }
 function card(c) {
@@ -196,7 +197,70 @@ function card(c) {
     box.append(el('small', c.metrics.controls.length + ' controls to review · Inspect', 'appname'));
   return box;
 }
+let feed, videoId;
+function stopStream(message = '') {
+  feed?.abort();
+  feed = null;
+  videoId = null;
+  $('video').textContent = 'Stream';
+  $('videoStatus').hidden = !message;
+  $('videoStatus').textContent = message;
+}
+$('video').onclick = async () => {
+  if (feed) {
+    stopStream();
+    await run({ op: 'refresh', target: focusId });
+    return;
+  }
+  if (!focusId) return;
+  const token = (feed = new AbortController());
+  videoId = focusId;
+  $('videoStatus').hidden = false;
+  $('videoStatus').textContent = 'Connecting video…';
+  $('video').textContent = 'Stop stream';
+  try {
+    const response = await fetch('/api', {
+      method: 'POST',
+      headers: { 'x-screenlab': '1', 'content-type': 'application/json' },
+      body: JSON.stringify({ op: 'stream', target: focusId }),
+      signal: token.signal,
+    });
+    if (!response.ok) throw Error('No stream');
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buffer = '';
+    while (feed === token) {
+      const { value, done } = await reader.read();
+      if (done || feed !== token) break;
+      buffer += value;
+      const end = buffer.lastIndexOf('\n');
+      if (end < 0) continue;
+      const image = buffer.slice(0, end).split('\n').pop();
+      buffer = buffer.slice(end + 1);
+      const img = document.querySelector('#wall .stage img');
+      if (img)
+        img.src =
+          (image.startsWith('iVBOR') ? 'data:image/png;base64,' : 'data:image/jpeg;base64,') + image;
+      $('videoStatus').textContent = 'Streaming ' + focusId + ' · Stop to refresh inspection data';
+    }
+  } catch {
+  } finally {
+    if (feed === token) stopStream('Stream ended. Use Live view for periodic captures.');
+  }
+};
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && feed) stopStream('Stream stopped while hidden.');
+});
 function updateWall() {
+  if (feed && focusId !== videoId) stopStream();
+  const active = state.cards.find((c) => c.id === focusId);
+  $('video').hidden =
+    !active?.image ||
+    !(
+      active.runtime === 'chromium' ||
+      active.axe ||
+      state.native.some((n) => n.id === 'android' && n.id === focusId)
+    );
+
   const cards = state.cards.filter((c) => !focusId || focusId === c.id);
   $('wall').classList.toggle('focused', !!focusId);
   $('wall').replaceChildren(...cards.map(card));
@@ -217,6 +281,8 @@ function showBusy(label) {
 }
 function render(data) {
   state = data;
+  trackFrame();
+  $('conditions').hidden = !data.cards.some((c) => c.metrics || c.axe || c.emulator);
   $('engine').textContent = [
     ...(data.flow && !data.flow.screens.length ? [] : [data.engine]),
     ...data.native.map((n) => (n.id === 'ios' ? 'iOS' : 'Android')),
@@ -437,6 +503,7 @@ async function poll() {
     if (pending) return;
     if (
       watching &&
+      !feed &&
       !document.hidden &&
       !dialog.open &&
       !r.busy &&
@@ -457,6 +524,7 @@ async function poll() {
             render(current);
           else {
             state = current;
+            trackFrame();
             updateWall();
           }
         }
@@ -486,6 +554,177 @@ async function poll() {
 poll();
 $('demo').onclick = () => run({ op: 'open', flow: { url: 'https://playwright.dev/', screens: custom } });
 $('import').onclick = () => $('file').click();
+// Persist only when explicitly requested, per browser origin. No URLs or accessibility text.
+let archive;
+function storeFrames(mode, fn) {
+  if (!archive)
+    archive = new Promise((resolve, reject) => {
+      const request = indexedDB.open('screenlab-visuals', 1);
+      request.onupgradeneeded = () => request.result.createObjectStore('versions', { keyPath: 'time' });
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  return archive.then(
+    (db) =>
+      new Promise((resolve, reject) => {
+        const tx = db.transaction('versions', mode);
+        const req = fn(tx.objectStore('versions'));
+        tx.oncomplete = () => resolve(req?.result);
+        tx.onabort = () => reject(tx.error);
+      }),
+  );
+}
+let recording = false,
+  lastFrame = 0,
+  priorImages = [];
+async function saveFrame(manual = false) {
+  if (!state?.cards.length) return;
+  const cards = state.cards
+    .filter((c) => c.image && !c.error && !c.refreshError)
+    .map(({ id, image, width, height }) => ({ id, image, width, height }));
+  if (!cards.length) throw Error('No fresh captures available.');
+  if (
+    !manual &&
+    (!recording ||
+      Date.now() - lastFrame < 5000 ||
+      (cards.length === priorImages.length && cards.every((c, i) => priorImages[i] === c.image)))
+  )
+    return;
+  lastFrame = Date.now();
+  priorImages = cards.map((c) => c.image);
+  const entry = { time: lastFrame, cards };
+  await storeFrames('readwrite', (store) => {
+    store.put(entry);
+    const keys = store.getAllKeys();
+    keys.onsuccess = () => keys.result.slice(0, -12).forEach((k) => store.delete(k));
+  });
+}
+function trackFrame() {
+  if (recording)
+    saveFrame().catch((e) => {
+      recording = false;
+      $('timeline').textContent = 'Timeline';
+      error(e);
+    });
+}
+async function timeline() {
+  const pane = el('div', null, 'setup timeline');
+  const current = await storeFrames('readonly', (store) => store.getAll());
+  const act = (name, fn) =>
+    button(name, async () => {
+      try {
+        await fn();
+        await timeline();
+      } catch (e) {
+        error(e);
+        dialog.close();
+      }
+    });
+  const actions = el('div', null, 'tabs');
+  actions.append(
+    act('Save now', () => saveFrame(true)),
+    act(recording ? 'Stop recording' : 'Record changes', async () => {
+      recording = !recording;
+      $('timeline').textContent = recording ? '● Recording' : 'Timeline';
+      if (recording) {
+        priorImages = [];
+        await saveFrame(true);
+      }
+    }),
+    act('Clear all', async () => {
+      if (!confirm('Delete all saved screenshots for this local workspace?')) return;
+      recording = false;
+      priorImages = [];
+      $('timeline').textContent = 'Timeline';
+      await storeFrames('readwrite', (s) => s.clear());
+    }),
+  );
+  pane.append(
+    el('h2', 'Visual timeline'),
+    el(
+      'p',
+      'Up to 12 snapshots in this browser, shared across projects using this port. Captures may include private content. Recording saves changed captures up to once every five seconds until stopped or reloaded. Enable Live view for periodic updates.',
+    ),
+    actions,
+  );
+  if (!current.length)
+    pane.append(el('p', 'Save a version before you edit, then return here to compare.'));
+  for (const entry of current.reverse()) {
+    const row = el('section', null, 'version');
+    row.append(el('h3', new Date(entry.time).toLocaleString()));
+    const strip = el('div', null, 'strip');
+    for (const saved of entry.cards) {
+      const c = state.cards.find((c) => c.id === saved.id);
+      const item = button(saved.id, () => {
+        if (c) {
+          baseline = entry;
+          $('pin').textContent = 'Clear baseline';
+          updateWall();
+          inspect(c);
+        }
+      });
+      item.disabled = !c;
+      item.title = c ? 'Compare with current ' + saved.id : 'Open a screen with this ID to compare';
+      item.prepend(picture({ ...saved, title: 'Saved version' }));
+      strip.append(item);
+    }
+    row.append(strip);
+    pane.append(row);
+  }
+  $('detail').replaceChildren(pane);
+  if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
+}
+$('timeline').onclick = () => timeline().catch(error);
+$('conditions').onclick = () => {
+  const pane = el('div', null, 'setup');
+  const target = el('select');
+  target.setAttribute('aria-label', 'Screen for conditions');
+  for (const c of state.cards.filter((c) => c.metrics || c.axe || c.emulator))
+    target.append(new Option(c.id, c.id));
+  if ([...target.options].some((o) => o.value === focusId)) target.value = focusId;
+  const choices = el('div', null, 'tabs');
+  const draw = () => {
+    choices.replaceChildren();
+    const c = state.cards.find((c) => c.id === target.value);
+    if (!c) return;
+    const modes = c.emulator
+      ? ['light', 'dark', 'large-text', 'default-text']
+      : c.axe
+        ? ['light', 'dark', 'reduce-motion', 'normal-motion', 'large-text', 'default-text']
+        : [
+            'light',
+            'dark',
+            'rotate',
+            'offline',
+            'online',
+            'reduce-motion',
+            'normal-motion',
+            ...(c.runtime === 'chromium' ? ['slow-3g'] : []),
+          ];
+    for (const value of modes)
+      choices.append(
+        button(value.replaceAll('-', ' '), () => {
+          dialog.close();
+          run({ op: 'act', step: { target: c.id, action: 'simulate', value } });
+        }),
+      );
+  };
+  target.onchange = draw;
+  draw();
+  pane.append(
+    el('h2', 'Device conditions'),
+    el(
+      'p',
+      'Web changes apply to this session. Native settings persist on the test device. Restore them here when finished. Each change is recorded in the journey.',
+    ),
+    target,
+    choices,
+  );
+  $('detail').replaceChildren(pane);
+  dialog.showModal();
+};
+
 function copyBox(content, label) {
   const box = el('div', null, 'copyBox');
   const code = el('pre', content);
@@ -634,6 +873,19 @@ $('devices').onclick = async () => {
   ]) {
     const group = el('fieldset');
     group.append(el('legend', title));
+    const start = button('Start dedicated device', async () => {
+      start.disabled = true;
+      start.textContent = 'Starting…';
+      try {
+        await api({ op: 'boot', platform: key });
+        if (dialog.open) await $('devices').onclick();
+      } catch (e) {
+        start.disabled = false;
+        start.textContent = 'Retry';
+        message.textContent = e.message;
+      }
+    });
+    group.append(start);
     const available = inventory[key].devices.filter((d) => d.connected);
     if (!available.length) {
       group.append(el('p', inventory[key].hint || 'No connected devices.'));
@@ -651,21 +903,54 @@ $('devices').onclick = async () => {
       app.placeholder = 'org.example.app';
       app.disabled = true;
       app.value = state?.native.find((n) => n.id === key)?.app || '';
+      const suggestions = el('select');
+      suggestions.setAttribute('aria-label', title + ' installed apps');
+      suggestions.hidden = true;
+      suggestions.onchange = () => {
+        if (suggestions.value) app.value = suggestions.value;
+      };
+      const listApps = button('List installed apps', async () => {
+        const device = select.value;
+        if (!device) return;
+        listApps.disabled = true;
+        message.textContent = '';
+        try {
+          const names = await api({ op: 'apps', platform: key, device });
+          if (select.value !== device) return;
+          if (!names.length)
+            throw Error('No apps found. Install your app first or enter its identifier.');
+          suggestions.replaceChildren(
+            new Option('Select app…', ''),
+            ...names.map((n) => new Option(n, n)),
+          );
+          suggestions.hidden = false;
+        } catch (e) {
+          message.textContent = e.message;
+        } finally {
+          listApps.disabled = !select.value;
+        }
+      });
+      listApps.disabled = true;
       select.onchange = () => {
+        listApps.disabled = !select.value;
+        suggestions.hidden = true;
         app.required = !!select.value;
         app.disabled = !select.value;
       };
       const field = el('label', pkg);
       field.append(app);
-      group.append(select, field);
+      group.append(select, listApps, suggestions, field);
       const mode = el('select');
       if (key === 'ios') {
         mode.setAttribute('aria-label', 'iOS mode');
         mode.append(
           new Option('Live preview · view only', 'preview'),
-          new Option('Interactive · experimental', 'control'),
+          new Option('Interactive · AXe', 'axe'),
+          new Option('XCTest · experimental', 'control'),
         );
-        if (state?.native.some((n) => n.id === 'ios' && !n.preview)) mode.value = 'control';
+        if (state?.native.some((n) => n.id === 'ios' && !n.preview))
+          mode.value = state.cards.find((c) => c.id === 'ios')?.axe ? 'axe' : 'control';
+        else if (inventory.ios.axe) mode.value = 'axe';
         group.append(mode);
       }
       fields.push({ key, select, app, mode });
@@ -686,6 +971,7 @@ $('devices').onclick = async () => {
         platform: f.key,
         device: f.select.value,
         app: f.app.value.trim(),
+        axe: f.mode.value === 'axe',
         preview: f.mode.value === 'preview',
       }));
     if (!native.length && !web.value) {

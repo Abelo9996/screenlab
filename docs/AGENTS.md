@@ -1,5 +1,9 @@
 # Connect a coding agent
 
+## Launch a connected CLI
+
+From your project with a workspace already running, use `screenlab agent claude` or `screenlab agent codex`. Add `--fix` for a repair prompt. The launcher uses the installed client interactively with its usual permission prompts. Claude receives only this MCP configuration for the session. Codex receives temporary Screenlab overrides. Both commands use existing user credentials and can incur normal model usage. The launcher does not edit client settings.
+
 ## Browser first
 
 Run `npm ci` once, then `npm run ui`. Select **Connect agent**. The dialog generates a local command for Claude Code or Codex and a JSON snippet for other MCP clients. Copy the command, review it, and run it in your terminal. Claude Code uses local project scope, so run it in the project you want to work on. Codex saves a user-level entry. Check for an existing server named screenlab before registering. Restart the client. With screens open, choose **Agent task** and copy a review or repair prompt. [See the task dialog](agent-task.png)

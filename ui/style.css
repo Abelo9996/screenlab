@@ -671,3 +671,36 @@ dialog:has(.setup) {
     flex: 1 0 auto;
   }
 }
+#videoStatus {
+  color: var(--mint);
+}
+.version {
+  margin-top: 18px;
+  padding: 12px 0;
+  border-top: 1px solid #314151;
+}
+.strip {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding: 6px;
+}
+.strip button {
+  height: auto;
+  max-width: 190px;
+  min-width: 110px;
+  padding: 8px;
+}
+.strip img {
+  height: 115px;
+  width: 100%;
+  display: block;
+  object-fit: contain;
+  margin-bottom: 8px;
+}
+.tabs button {
+  text-transform: capitalize;
+}
+#toolbar button {
+  min-height: 40px;
+}
