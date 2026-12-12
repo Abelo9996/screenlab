@@ -160,3 +160,17 @@ test('Android display settings are limited to the selected emulator', async () =
   const phone = new Native('android:another:com.example.app');
   await assert.rejects(phone.act({ action: 'simulate', value: 'dark' }), /Unsupported native action/);
 });
+
+import { runBridge } from '../lib/ios.js';
+test('retry a stalled simulator read without repeating any input', async () => {
+  let calls = 0;
+  const run = async () => {
+    if (++calls === 1) throw Object.assign(Error('stalled'), { killed: true });
+    return { stdout: 'ok' };
+  };
+  assert.equal(await runBridge(run, ['describe-ui']), 'ok');
+  assert.equal(calls, 2);
+  calls = 0;
+  await assert.rejects(runBridge(run, ['tap']), /timed out/);
+  assert.equal(calls, 1);
+});
