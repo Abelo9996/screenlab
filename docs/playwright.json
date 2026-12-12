@@ -1,0 +1,12 @@
+{
+  "url": "https://playwright.dev/",
+  "screens": [
+    {"id":"phone","width":390,"height":844},
+    {"id":"tablet","width":768,"height":1024},
+    {"id":"laptop","width":1366,"height":860}
+  ],
+  "steps": [
+    {"action":"click","text":"Get started"},
+    {"action":"expect","text":"Installation","role":"heading"}
+  ]
+}

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Screenlab · Workspace</title>
+  <link rel="stylesheet" href="/style.css" />
+  <header>
+    <h1>
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="1" y="3" width="30" height="23" rx="5" />
+        <path d="M6 9h20M11 9v12M16 30h0" /></svg
+      >Screenlab
+    </h1>
+    <span id="engine"></span><span id="status" role="status">Connecting</span>
+  </header>
+  <main>
+    <form id="open">
+      <input
+        id="url"
+        type="url"
+        placeholder="https://www.wikipedia.org/"
+        aria-label="Website URL"
+        autocomplete="off"
+      />
+      <button type="button" id="sizes">Viewports</button><button class="primary">Open lab ↗</button>
+    </form>
+    <p id="error" role="alert" hidden></p>
+    <div class="line">
+      <h2>Workspace</h2>
+      <small id="count"></small><button id="pin">Pin baseline</button
+      ><button id="replay">↻ Replay</button>
+    </div>
+    <p id="change" hidden></p>
+    <div id="wall"></div>
+    <form id="action">
+      <select id="target" aria-label="Target"></select>
+      <select id="actionType" aria-label="Action">
+        <option value="click">Click</option>
+        <option value="fill">Fill</option>
+        <option value="expect">Expect</option>
+        <option value="key">Key</option>
+        <option value="scroll">Scroll</option>
+        <option value="inspect">Refresh</option>
+      </select>
+      <input id="text" aria-label="Target text" placeholder="Exact text or label" />
+      <input id="value" aria-label="Value" placeholder="Value" hidden />
+      <select id="direction" aria-label="Direction" hidden>
+        <option>down</option>
+        <option>up</option>
+      </select>
+      <button class="primary">Run step →</button>
+    </form>
+    <section>
+      <article>
+        <div class="line">
+          <h2>Journey</h2>
+          <button id="load">Import</button><button id="save">Export ↓</button>
+        </div>
+        <input type="file" accept=".json" id="file" hidden />
+        <div id="history"></div>
+      </article>
+      <article>
+        <div class="line">
+          <h2>Overflow scan</h2>
+          <small>CSS pixels</small>
+        </div>
+        <form id="scan">
+          <select id="screen" aria-label="Screen to resize"></select>
+          <label>From<input type="number" id="from" value="320" min="240" max="2560" required /></label>
+          <label>To<input type="number" id="to" value="480" min="240" max="2560" required /></label>
+          <label>Step<input type="number" id="step" value="16" min="1" max="320" required /></label>
+          <button>Scan widths</button>
+        </form>
+        <div id="result"></div>
+      </article>
+    </section>
+    <footer>
+      Local session · Use test data. Replaying repeats interactions. Captures and journey files can
+      contain private data.
+    </footer>
+  </main>
+  <dialog>
+    <form method="dialog"><button>Close ×</button></form>
+    <div id="detail"></div>
+  </dialog>
+  <script src="/app.js" type="module"></script>
+</html>
