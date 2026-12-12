@@ -71,3 +71,25 @@ test('setup android runs the steps in order, then boots', async () => {
     if (v === undefined) delete process.env[k];
     else process.env[k] = v;
 });
+
+test('a JDK newer than Gradle supports is reported, not used', async () => {
+  const { javaVersion } = await import('../lib/android.js');
+  assert.equal(javaVersion('/j', () => 'JAVA_VERSION="27"\n'), 27);
+  assert.equal(javaVersion('/j', () => 'JAVA_VERSION="1.8.0_402"'), 8);
+  const sdk = '/Users/t/Library/Android/sdk';
+  const tools = [sdk + '/platform-tools/adb', sdk + '/emulator/emulator', '/jdk27/bin/java'];
+  const versions = { '/jdk27': 27, '/jdk21': 21 };
+  const only27 = locate({ ...mac, env: { JAVA_HOME: '/jdk27' }, exists: fs(tools), version: (h) => versions[h] });
+  assert.equal(only27.jdk, undefined);
+  assert.match(only27.unsupportedJdk, /Java 27/);
+  const steps = installSteps(only27, 'darwin', 'arm64');
+  assert.equal(steps.length, 1);
+  assert.match(steps[0], /openjdk@21/);
+  const both = locate({
+    ...mac,
+    env: { JAVA_HOME: '/jdk27' },
+    exists: fs([...tools, '/Applications/Android Studio.app/Contents/jbr/Contents/Home/bin/java']),
+    version: (h) => versions[h] ?? 21,
+  });
+  assert.equal(both.jdk, '/Applications/Android Studio.app/Contents/jbr/Contents/Home');
+});
