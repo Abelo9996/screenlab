@@ -123,8 +123,9 @@ test('MCP and dashboard share a journey, locate both boundaries, then verify a r
   await page.waitForSelector('.setup');
   await page.getByRole('button', { name: 'Codex', exact: true }).click();
   assert.match(await page.locator('.copyBox pre').first().textContent(), /codex mcp add screenlab/);
-  await page.waitForSelector('#activity:text("Last MCP request")');
+  await page.waitForSelector('#activity:text("Agent")');
   await page.keyboard.press('Escape');
+  await page.click('.menu summary');
   await page.click('#brief');
   assert.match(await page.locator('.copyBox pre').textContent(), /Leave the files unchanged/);
   await page.getByText('Fix and verify', { exact: true }).click();
@@ -137,10 +138,12 @@ test('MCP and dashboard share a journey, locate both boundaries, then verify a r
     name: 'screenlab_act',
     arguments: { step: { action: 'expect', text: 'Show receipt', value: 'unsupported' } },
   });
-  const drop = page.getByRole('button', { name: 'Drop on phone' });
+  await page.locator('.problem summary').click();
+  const drop = page.getByRole('button', { name: 'Skip this step on phone' });
   await drop.click();
   await drop.waitFor({ state: 'detached' });
   assert.equal(lab.history.length, 1);
+  await page.click('.menu summary');
   await page.click('#pin');
   assert.equal(await page.evaluate(() => document.body.scrollWidth), 375);
   const next = await call('act', { step: { action: 'click', text: 'Show receipt' } });
@@ -183,7 +186,8 @@ test('MCP and dashboard share a journey, locate both boundaries, then verify a r
     scan.measurements.map((m) => m.width),
   );
   assert.equal(after.flow.steps.length, 1);
-  await page.waitForSelector('#change');
+  await page.waitForSelector('#compare .pair');
+  await page.click('#viewLive');
   await page.click('.bar button');
   assert.equal(await page.locator('dialog img').count(), 2);
   assert.equal((await call('state')).revision, after.revision);

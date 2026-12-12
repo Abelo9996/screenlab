@@ -82,15 +82,18 @@ test('stream, rotate, simulate connectivity and compare saved frames after reope
   await page.waitForFunction((old) => document.querySelector('.stage img').src !== old, src);
   await page.click('#video');
   await page.waitForSelector('.stage img[alt*="Updated"]');
+  await page.click('.menu summary');
   await page.click('#timeline');
   await page.getByText('Save now', { exact: true }).click();
   await page.waitForSelector('.version');
   await page.keyboard.press('Escape');
+  await page.click('.menu summary');
   await page.click('#conditions');
   await page.getByText('rotate', { exact: true }).click();
   await page.waitForSelector('.dims:text("760 × 375")');
   assert.equal(await page.evaluate(() => document.body.scrollWidth), 375);
   await page.reload();
+  await page.click('.menu summary');
   await page.click('#timeline');
   await page.click('.strip button');
   assert.equal(await page.locator('.compare img').count(), 2);

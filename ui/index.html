@@ -2,81 +2,95 @@
 <html lang="en">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Screenlab · Workspace</title>
+  <title>Screenlab</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="/style.css" />
   <header>
     <h1>
-      <svg viewBox="0 0 32 32" aria-hidden="true">
-        <rect x="1" y="3" width="30" height="23" rx="5" />
-        <path d="M6 9h20M11 9v12M16 30h0" /></svg
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="2" y="3" width="20" height="15" rx="3" />
+        <path d="M8 21h8M12 18v3" /></svg
       >Screenlab
     </h1>
-    <span id="engine"></span><span id="status" role="status">Connecting</span>
-    <button id="connect">Connect agent</button>
-  </header>
-  <main>
-    <div class="platforms">
-      <strong>Platforms</strong><span id="webLabel">Web</span>
-      <button type="button" id="addWeb" hidden aria-expanded="false">Add website</button>
-      <button type="button" id="devices">iOS Simulator · Android Emulator ＋</button>
-    </div>
     <form id="open">
       <input
         id="url"
         type="text"
         inputmode="url"
         spellcheck="false"
-        placeholder="Paste a website or localhost:3000"
+        placeholder="localhost:3000 or any URL"
         aria-label="Website URL"
         autocomplete="off"
       />
-      <button type="button" id="sizes">Viewports</button><button class="primary">Open lab ↗</button>
+      <button class="primary" id="openButton">Open</button>
     </form>
-    <p id="error" role="alert" hidden></p>
-    <div class="line" id="toolbar" hidden>
-      <h2>Workspace</h2>
-      <button id="live" aria-pressed="false">▶ Live view</button> <small id="count"></small
-      ><button id="video" hidden>Stream</button><button id="timeline">Timeline</button
-      ><button id="conditions" hidden>Conditions</button><button id="brief">Agent task</button
-      ><button id="pin">Pin baseline</button><button id="replay">↻ Replay</button>
-    </div>
-    <p id="videoStatus" role="status" hidden></p>
-    <p id="change" hidden></p>
-    <div id="busy" role="status" hidden>Preparing screens…</div>
-    <div id="desk">
-      <div id="wall"></div>
-      <div id="welcome" hidden>
-        <div>
-          <small>WEB &nbsp; / &nbsp; iOS &nbsp; / &nbsp; ANDROID</small>
-          <h2>See what your <br />agent sees.</h2>
-          <p>
-            Open a website, attach an iOS or Android app, or run them together. Follow live updates as
-            your agent works.
-          </p>
-          <button class="primary" id="demo">Try web demo ↗</button>
-          <button id="import">Import journey</button>
-        </div>
-        <img
-          src="/preview.png"
-          alt="Recorded examples from Android Settings, Playwright on the web and iOS Simulator"
-        />
+    <span id="status" role="status">Connecting</span>
+    <button type="button" id="devices">Add device</button>
+    <button type="button" id="connect">Connect agent</button>
+  </header>
+  <div id="shell">
+    <main>
+      <div class="line" id="toolbar" hidden>
+        <nav class="views" aria-label="View">
+          <button type="button" id="viewLive" aria-pressed="true">Screens</button>
+          <button type="button" id="viewCompare" aria-pressed="false" hidden>Compare</button>
+        </nav>
+        <button id="live" aria-pressed="false">Live view</button>
+        <select id="interval" aria-label="Live capture interval" hidden>
+          <option value="2">every 2 s</option>
+          <option value="5" selected>every 5 s</option>
+          <option value="15">every 15 s</option>
+        </select>
+        <span id="timestamp"></span>
+        <button id="video" hidden>Stream</button>
+        <details class="menu">
+          <summary>More</summary>
+          <div>
+            <button id="timeline">Timeline</button>
+            <button id="conditions" hidden>Conditions</button>
+            <button id="pin">Pin baseline</button>
+            <button id="brief">Copy an agent task</button>
+            <button type="button" id="sizes">Web sizes</button>
+          </div>
+        </details>
+        <button id="replay">Replay journey</button>
       </div>
-      <div id="controls">
-        <div id="liveInfo" hidden>
-          <span id="timestamp"></span>
-          <select id="interval" aria-label="Live capture interval">
-            <option value="2">2 seconds</option>
-            <option value="5" selected>5 seconds</option>
-            <option value="15">15 seconds</option>
-          </select>
+      <p id="error" role="alert" hidden></p>
+      <p id="videoStatus" role="status" hidden></p>
+      <div id="busy" role="status" hidden>Preparing screens…</div>
+      <div id="desk">
+        <div id="wall"></div>
+        <div id="compare" hidden></div>
+        <div id="welcome" hidden>
+          <h2>Give your coding agent eyes on your app.</h2>
+          <p>
+            Open your dev server above, or add an iOS Simulator or Android Emulator. Then connect Claude Code
+            or Codex and watch every screen while it works.
+          </p>
+          <ol>
+            <li><strong>Open</strong> localhost or a URL</li>
+            <li><strong>Add device</strong> for iOS or Android</li>
+            <li><strong>Connect agent</strong> and give it a task</li>
+          </ol>
+          <button type="button" id="import">Open a saved journey</button>
         </div>
-        <p id="guide" hidden></p>
-        <form id="action" hidden>
+      </div>
+    </main>
+    <aside id="rail" hidden>
+      <section>
+        <h2 id="railTitle">Journey</h2>
+        <p id="agent">No agent connected</p>
+      </section>
+      <ol id="history"></ol>
+      <details id="stepBox">
+        <summary>Run a step yourself</summary>
+        <p id="guide"></p>
+        <form id="action">
           <select id="target" aria-label="Target"></select>
           <select id="actionType" aria-label="Action">
-            <option value="click">Click</option>
-            <option value="fill">Fill</option>
-            <option value="expect">Expect</option>
+            <option value="click">Tap</option>
+            <option value="fill">Type into</option>
+            <option value="expect">Expect text</option>
             <option value="type">Type at cursor</option>
             <option value="key">Key</option>
             <option value="back">Back</option>
@@ -84,49 +98,35 @@
             <option value="scroll">Scroll</option>
             <option value="inspect">Refresh</option>
           </select>
-          <input id="text" aria-label="Target text" placeholder="Exact text or label" />
+          <input id="text" aria-label="Target text" placeholder="Label or visible text" />
           <input id="value" aria-label="Value" placeholder="Value" hidden />
           <select id="direction" aria-label="Direction" hidden>
             <option>down</option>
             <option>up</option>
           </select>
-          <button class="primary">Run step →</button>
+          <button class="primary">Run step</button>
         </form>
-        <section id="tools" hidden>
-          <article>
-            <div class="line">
-              <h2>Journey</h2>
-              <button id="load">Import</button><button id="save">Export ↓</button>
-            </div>
-            <input type="file" accept=".json" id="file" hidden />
-            <div id="history"></div>
-          </article>
-          <article>
-            <div class="line">
-              <h2>Layout stress test</h2>
-              <small>CSS pixels</small>
-            </div>
-            <form id="scan">
-              <select id="screen" aria-label="Screen to resize"></select>
-              <label
-                >From<input type="number" id="from" value="320" min="240" max="2560" required
-              /></label>
-              <label>To<input type="number" id="to" value="480" min="240" max="2560" required /></label>
-              <label>Step<input type="number" id="step" value="16" min="1" max="320" required /></label>
-              <button>Scan widths</button>
-            </form>
-            <div id="result"></div>
-          </article>
-        </section>
+      </details>
+      <details id="scanBox">
+        <summary>Find widths that overflow</summary>
+        <form id="scan">
+          <select id="screen" aria-label="Screen to resize"></select>
+          <label>From<input type="number" id="from" value="320" min="240" max="2560" required /></label>
+          <label>To<input type="number" id="to" value="480" min="240" max="2560" required /></label>
+          <label>Step<input type="number" id="step" value="16" min="1" max="320" required /></label>
+          <button>Scan</button>
+        </form>
+        <div id="result"></div>
+      </details>
+      <div class="journey">
+        <button id="save">Save journey</button><button id="load">Open journey</button>
+        <input type="file" accept=".json" id="file" hidden />
       </div>
-    </div>
-    <footer>
-      Local session · Use test data. Replaying repeats interactions. Captures and journey files can
-      contain private data.
-    </footer>
-  </main>
+      <p class="fine">Local only. Use test data: replays repeat every step, and captures can hold private data.</p>
+    </aside>
+  </div>
   <dialog>
-    <form method="dialog"><button>Close ×</button></form>
+    <form method="dialog"><button aria-label="Close">Close</button></form>
     <div id="detail"></div>
   </dialog>
   <script src="/app.js" type="module"></script>

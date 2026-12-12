@@ -52,13 +52,13 @@ async function run(input) {
           : 'Capturing screens…',
     );
   error();
-  $('status').textContent = input.op === 'scan' ? 'Scanning widths…' : 'Capturing…';
+  status(input.op === 'scan' ? 'Scanning widths' : 'Working', 'busy');
   document.querySelector('main').inert = true;
   try {
     render(await api(input));
   } catch (e) {
     error(e);
-    $('status').textContent = 'Failed';
+    status('Step failed');
   } finally {
     showBusy();
     pending = false;
@@ -172,21 +172,63 @@ function inspect(c) {
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
 }
+function plain(message, step) {
+  const raw = String(message || '').replace(/\x1b\[[0-9;]*m|\[\d+m/g, '');
+  const first = raw.split('\n')[0].trim();
+  const what = step?.text || step?.selector;
+  if (/Skipped after earlier failure/.test(raw)) return 'Skipped because an earlier step failed.';
+  if (what && /timeout|waiting for|did not match|not found|no element|unable to find|resolved to 0/i.test(raw))
+    return (step.action === 'expect' ? 'Did not see "' : 'Could not find "') + what + '" on this screen.';
+  if (/timeout/i.test(first)) return 'The screen did not respond in time.';
+  return first.length > 140 ? first.slice(0, 137) + '…' : first || 'Something went wrong.';
+}
+function describe(step, flow) {
+  if (!step) return flow?.url ? 'Open ' + flow.url.replace(/^https?:\/\//, '') : 'Open the app';
+  const what = step.text || step.selector;
+  const names = {
+    click: 'Tap',
+    tap: 'Tap',
+    fill: 'Type',
+    type: 'Type',
+    expect: 'Expect',
+    key: 'Press',
+    scroll: 'Scroll',
+    back: 'Back',
+    home: 'Home',
+    swipe: 'Swipe',
+    simulate: 'Set',
+    inspect: 'Look at the screen',
+    wait: 'Wait',
+  };
+  const verb = names[step.action] || step.action;
+  if (step.action === 'fill') return 'Type "' + (step.value ?? '') + '" into ' + what;
+  if (what) return verb + ' "' + what + '"';
+  if (step.x != null) return verb + ' at ' + step.x + ', ' + step.y;
+  if (step.value) return verb + ' ' + step.value;
+  return verb;
+}
+function screenName(c) {
+  const native = state.native.find((n) => n.id === c.id);
+  if (!native) return ['Web', c.id + (c.width ? ' · ' + c.width + ' × ' + c.height : '')];
+  if (c.id === 'ios') return ['iOS', native.preview ? 'view only' : 'Simulator'];
+  return ['Android', 'Emulator'];
+}
+function failure(c) {
+  for (let i = state.history.length - 1; i >= 0; i--) {
+    const e = state.history[i].events.find((e) => e.id === c.id && e.error);
+    if (e) return { index: i, step: state.flow?.steps[i - 1], raw: e.error, live: e.error === c.error };
+  }
+  return { index: -1, raw: c.error };
+}
 function card(c) {
   const box = el('div', null, 'card');
-  box.style.setProperty('--weight', Math.max(0.5, (c.width || 390) / 520));
-  const native = state.native.find((n) => n.id === c.id);
-  const head = el(
-    'h3',
-    native
-      ? c.id === 'ios'
-        ? native.preview
-          ? 'iOS · View only'
-          : 'iOS Simulator'
-        : 'Android'
-      : 'Web · ' + c.id,
-  );
-  head.append(el('span', verdict(c), 'tag ' + (c.error || c.metrics?.excess > 1 ? 'warn' : '')));
+  box._size = { w: c.width || 390, h: c.height || 844 };
+  const [name, sub] = screenName(c);
+  const head = el('h3', name);
+  head.append(el('span', sub, 'sub'));
+  const bad = c.error || c.metrics?.excess > 1;
+  head.append(el('span', verdict(c), 'tag' + (bad ? ' warn' : '')));
+  if (c.error || c.captureFailed) box.classList.add('failed');
   const frame = el('div', null, 'stage');
   if (c.image) {
     const img = picture(c);
@@ -236,60 +278,73 @@ function card(c) {
         };
     }
     frame.append(img);
-  } else {
-    const recovery = el('div', null, 'recovery');
-    recovery.append(
-      el('strong', c.captureFailed ? 'Waiting for a frame' : 'Could not open screen'),
-      el('p', c.refreshError || c.error || 'Capture unavailable'),
-    );
-    if (c.captureFailed)
-      recovery.append(button('Retry capture', () => run({ op: 'refresh', target: c.id })));
-    frame.append(recovery);
+    const last = state.flow?.steps.at(-1);
+    if (
+      last &&
+      last.x != null &&
+      ['tap', 'swipe'].includes(last.action) &&
+      (!last.target || last.target === c.id) &&
+      c.width &&
+      state.revision !== markedRevision[c.id]
+    ) {
+      markedRevision[c.id] = state.revision;
+      const dot = el('span', null, 'marker');
+      dot.style.left = (100 * last.x) / c.width + '%';
+      dot.style.top = (100 * last.y) / c.height + '%';
+      frame.append(dot);
+    }
+  }
+  if (c.error || c.captureFailed || (c.refreshError && c.image)) {
+    const f = failure(c);
+    const problem = el('div', null, 'problem' + (c.image ? '' : ' recovery'));
+    const sentence = c.captureFailed
+      ? 'Lost the picture from this screen. Your journey and app state are kept.'
+      : c.refreshError && !c.error
+        ? 'Could not refresh. Showing the last capture.'
+        : c.launchFailed
+          ? 'The app did not open.'
+          : plain(f.raw, f.step);
+    problem.append(el('strong', sentence));
+    const actions = el('div', null, 'line');
+    const recover = (mode) =>
+      run({ op: 'recover', mode, target: c.id, revision: state.revision });
+    const stepFailure =
+      f.live && f.index > 0 && !c.captureFailed && !c.launchFailed && !c.refreshError && f.raw !== 'Skipped after earlier failure';
+    if (c.captureFailed || c.refreshError || c.launchFailed)
+      actions.append(button(c.launchFailed ? 'Try again' : 'Retry capture', () => run({ op: 'refresh', target: c.id })));
+    else if (stepFailure)
+      actions.append(
+        button('Retry step', () => {
+          if (confirm('Retry this step on ' + c.id + '? It may repeat a side effect.')) recover('retry');
+        }),
+      );
+    const more = el('details');
+    more.append(el('summary', 'Details'), el('pre', String(c.refreshError || f.raw || '').replace(/\x1b\[[0-9;]*m|\[\d+m/g, '')));
+    if (stepFailure) more.append(button('Skip this step on ' + c.id, () => recover('drop')));
+    actions.append(more);
+    problem.append(actions);
+    frame.append(problem);
   }
   const bar = el('div', null, 'bar');
   bar.append(
     el('span', c.width ? c.width + ' × ' + c.height : 'No image', 'dims'),
-    button(baseline ? 'Compare ↗' : 'Inspect ↗', () => inspect(c)),
-  );
-  bar.append(
+    button(baseline ? 'Compare' : 'Inspect', () => inspect(c)),
     button(focusId ? 'All screens' : 'Focus', () => {
       focusId = focusId ? null : c.id;
       updateWall();
       $('target').value = focusId || '';
     }),
   );
-  box.append(head);
-  if (native) box.append(el('small', native.app, 'appname'));
-  if (c.axe && c.image && c.timings) {
-    const strip = el('div', null, 'telemetry');
-    strip.append(
-      el('span', c.scale + '× · ' + c.timings.totalMs + ' ms capture'),
-      el('span', 'Tap or drag to swipe'),
-    );
-    if (!focusId)
-      strip.append(
-        button('▶ Stream iOS', () => {
-          focusId = c.id;
-          updateWall();
-          $('target').value = c.id;
-          $('video').click();
-        }),
-      );
-    box.append(strip);
-  }
-  box.append(frame, bar);
-  if (c.warning) box.append(el('p', c.warning, 'appname warn'));
-  if (c.refreshError && c.image)
-    box.append(button('Retry capture', () => run({ op: 'refresh', target: c.id })));
-  if (c.refreshError && c.image)
-    box.append(el('p', 'Refresh failed · showing last capture', 'warn appname'));
+  box.append(head, frame, bar);
+  if (c.warning) box.append(el('p', c.warning, 'hint warn'));
   const count =
     (c.metrics?.controls?.length ?? 0) +
     (c.targetHints?.length ?? 0) +
     (c.metrics?.truncated?.length ?? 0);
-  if (count) box.append(el('small', count + ' layout hints · Inspect', 'appname'));
+  if (count) box.append(el('p', count + ' layout hints. Open Inspect to review them.', 'hint'));
   return box;
 }
+const markedRevision = {};
 let feed, videoId;
 function stopStream(message = '') {
   feed?.abort();
@@ -354,6 +409,26 @@ $('video').onclick = async () => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && feed) stopStream('Stream stopped while hidden.');
 });
+// Scale every screen by the same factor so they share one row at a readable size.
+function fit() {
+  const wall = $('wall');
+  const boxes = [...wall.children];
+  const sizes = boxes.map((b) => b._size);
+  const narrow = innerWidth < 700;
+  const gap = 24,
+    room = wall.clientWidth - gap * Math.max(0, boxes.length - 1),
+    tall = Math.max(320, innerHeight - wall.getBoundingClientRect().top - 90);
+  const total = sizes.reduce((n, s) => n + s.w, 0);
+  const highest = Math.max(...sizes.map((s) => s.h));
+  const scale = Math.min(tall / highest, room / total, 1.25);
+  boxes.forEach((b, i) => {
+    b.style.width = narrow ? '100%' : Math.max(200, Math.floor(sizes[i].w * scale)) + 'px';
+  });
+}
+addEventListener('resize', () => state?.cards.length && fit());
+let view = 'live',
+  shots,
+  comparisonKey = '';
 function updateWall() {
   if (feed && focusId !== videoId) stopStream();
   const active = state.cards.find((c) => c.id === focusId);
@@ -364,139 +439,145 @@ function updateWall() {
       active.axe ||
       state.native.some((n) => n.id === 'android' && n.id === focusId)
     );
-
   const cards = state.cards.filter((c) => !focusId || focusId === c.id);
-  const single = cards.length === 1 && state.native.some((n) => n.id === cards[0].id);
-  $('desk').classList.toggle('deviceDesk', single);
-  $('count').textContent = state.cards.length + (state.cards.length === 1 ? ' screen' : ' screens');
   $('wall').classList.toggle('focused', !!focusId);
   $('wall').replaceChildren(...cards.map(card));
-  $('guide').textContent = focusId
-    ? 'Focused on ' + focusId + '. Click the screenshot to tap. Use All screens to return.'
-    : 'Tap an interactive screenshot or run a step across interactive screens.';
+  fit();
+  const comparing = view === 'compare' && !!(baseline || state.comparison);
+  $('wall').hidden = comparing;
+  $('compare').hidden = !comparing;
+  $('viewLive').setAttribute('aria-pressed', String(!comparing));
+  $('viewCompare').setAttribute('aria-pressed', String(comparing));
+  $('viewCompare').hidden = !(baseline || state.comparison);
+  if (comparing) renderCompare();
   const readOnly = cards.length && cards.every((c) => c.preview);
   $('action').hidden = !state.flow || !!readOnly;
-  if (single && !readOnly)
-    $('guide').textContent =
-      cards[0].axe || cards[0].emulator
-        ? 'Tap the image or drag to swipe. Choose Type at cursor after tapping a field.'
-        : 'Tap the image or run a step below.';
-  if (readOnly)
-    $('guide').textContent = 'View only · Interact in Simulator and enable Live view to follow changes.';
-  if (state.cards.some((c) => c.captureFailed))
-    $('guide').textContent = 'Retry capture to keep your journey and current app state.';
-  else if (state.cards.some((c) => c.error))
-    $('guide').textContent =
-      'A step failed. Check Journey below for details, then replay or remove the last step.';
+  $('guide').textContent = readOnly
+    ? 'This screen is view only. Interact in the Simulator and turn on Live view to follow it.'
+    : focusId
+      ? 'Steps go to ' + focusId + '. Click the screen to tap it.'
+      : 'Steps run on every screen unless you pick one.';
+}
+function renderCompare() {
+  const box = $('compare');
+  const before = baseline?.cards || shots || [];
+  const sum = state.comparison;
+  const tally = { Fixed: 0, Broke: 0, Unchanged: 0, 'Still failing': 0 };
+  const pairs = state.cards.map((c) => {
+    const b = before.find((x) => x.id === c.id);
+    const sb = sum?.before.screens.find((x) => x.id === c.id);
+    const wasBad = b ? !!b.error || b.metrics?.excess > 1 : sb ? !!sb.error || sb.overflow > 1 : null;
+    const isBad = !!c.error || c.metrics?.excess > 1;
+    const v =
+      wasBad == null
+        ? isBad
+          ? 'Failing'
+          : 'Passing'
+        : wasBad && !isBad
+          ? 'Fixed'
+          : !wasBad && isBad
+            ? 'Broke'
+            : isBad
+              ? 'Still failing'
+              : 'Unchanged';
+    if (v in tally) tally[v]++;
+    const pair = el('article', null, 'pair');
+    const [name, sub] = screenName(c);
+    const h = el('h3', name);
+    h.append(el('span', sub, 'sub'), el('span', v, 'tag' + (isBad ? ' warn' : '')));
+    const sides = el('div', null, 'sides');
+    for (const [label, shot, badSide] of [
+      ['Before', b, wasBad],
+      ['After', c, isBad],
+    ]) {
+      const fig = el('figure', null, v === 'Unchanged' ? '' : badSide ? 'bad' : 'good');
+      fig.append(el('figcaption', label));
+      fig.append(shot?.image ? picture(shot) : el('div', 'Keep this page open while you replay to see the before picture', 'none'));
+      sides.append(fig);
+    }
+    pair.append(h, sides);
+    if (c.error) pair.append(el('p', plain(failure(c).raw, failure(c).step), 'hint warn'));
+    return pair;
+  });
+  const words = Object.entries(tally)
+    .filter(([, n]) => n)
+    .map(([k, n]) => n + ' ' + k.toLowerCase());
+  box.replaceChildren(
+    el('p', (baseline ? 'Pinned baseline vs now' : 'Before vs after the replay') + (words.length ? ': ' + words.join(', ') + '.' : '.')),
+    ...pairs,
+  );
 }
 function showBusy(label) {
   $('busy').hidden = !label;
   $('busy').textContent = label || '';
 }
+function status(text, cls = '') {
+  $('status').textContent = text;
+  $('status').className = cls;
+}
 function render(data) {
+  const prev = state;
+  // A replay is the only step that produces a new comparison: keep the pictures shown just before it.
+  const key = data.comparison ? JSON.stringify(data.comparison) : '';
+  if (key && key !== comparisonKey) {
+    shots = prev ? prev.cards.filter((c) => c.image) : null;
+    if (prev) view = 'compare';
+  }
+  comparisonKey = key;
+  if (!data.comparison && !baseline && view === 'compare') view = 'live';
   state = data;
   trackFrame();
   $('conditions').hidden = !data.cards.some((c) => c.metrics || c.axe || c.emulator);
-  $('engine').textContent = [
-    ...(data.flow && !data.flow.screens.length ? [] : [data.engine]),
-    ...data.native.map((n) => (n.id === 'ios' ? 'iOS' : 'Android')),
-  ].join(' / ');
-  $('status').textContent = data.busy ? 'Running…' : 'Local';
+  status(data.busy ? 'Working' : agentSeen ? 'Agent connected' : 'Ready', data.busy ? 'busy' : agentSeen ? 'on' : '');
   if (document.activeElement !== $('url')) $('url').value = data.flow?.url || '';
-  const nativeOnly = data.native.length > 0 && !data.flow?.url;
-  $('addWeb').hidden = !nativeOnly;
-  $('webLabel').hidden = nativeOnly;
-  $('open').hidden = nativeOnly && $('addWeb').getAttribute('aria-expanded') !== 'true';
-  $('webLabel').textContent = data.flow?.screens.length
-    ? 'Web · ' + data.flow.screens.length + ' viewports'
-    : 'Web';
-  $('devices').textContent = data.native.length
-    ? 'Manage native apps (' + data.native.length + ')'
-    : 'iOS Simulator · Android Emulator ＋';
-
+  $('devices').textContent = data.native.length ? 'Devices (' + data.native.length + ')' : 'Add device';
   if (!data.cards.some((c) => c.id === focusId)) focusId = null;
   $('welcome').hidden = !!data.cards.length || data.busy;
-  for (const id of ['toolbar', 'guide', 'tools']) $(id).hidden = !data.cards.length;
+  for (const id of ['toolbar', 'rail']) $(id).hidden = !data.cards.length;
   updateWall();
   $('pin').textContent = baseline ? 'Clear baseline' : 'Pin baseline';
   list('target', ['', ...data.cards.filter((c) => !c.preview).map((c) => c.id)]);
   list('screen', data.flow?.screens.map((s) => s.id) || []);
   for (const id of ['pin', 'save', 'replay']) $(id).disabled = !data.flow;
-
-  $('scan').hidden = !$('screen').value;
-  $('history').replaceChildren();
-  if (!data.history.length) $('history').textContent = 'Actions will appear here as you work.';
-  data.history.forEach(({ action, events }, i) => {
-    const s = data.flow.steps[i - 1];
-    const row = el(
-      'div',
-      String(i).padStart(2, '0') +
-        '   ' +
-        action +
-        ' ' +
-        (s?.text || s?.selector || '') +
-        '  ·  ' +
-        events.map((e) => e.id).join(', '),
-      'row',
+  $('scanBox').hidden = !$('screen').value;
+  const rows = data.history.map(({ events }, i) => {
+    const s = data.flow?.steps[i - 1];
+    const failed = events.filter((e) => e.error);
+    const row = el('li', null, 'row' + (failed.length ? ' failed' : ''));
+    row.append(el('span', failed.length ? '×' : '✓', 'mark'), document.createTextNode(describe(s, data.flow)));
+    const names = (list) => list.map((e) => e.id).join(', ');
+    const passed = events.filter((e) => !e.error);
+    row.append(
+      el(
+        'span',
+        failed.length
+          ? (passed.length ? names(passed) + ' passed · ' : '') + names(failed) + ': ' + plain(failed[0].error, s)
+          : names(events),
+        'note',
+      ),
     );
-    for (const e of events) {
-      if (!e.error) continue;
-      row.append(el('p', e.id + ' · ' + e.error, 'warn'));
-      const card = data.cards.find((c) => c.id === e.id);
-      if (
-        !i ||
-        !card ||
-        card.captureFailed ||
-        card.launchFailed ||
-        card.refreshError ||
-        e.error !== card.error ||
-        e.error === 'Skipped after earlier failure'
-      )
-        continue;
-      const recover = (mode) => run({ op: 'recover', mode, target: e.id, revision: data.revision });
-      row.append(
-        button('Drop on ' + e.id, () => recover('drop')),
-        button('Retry on ' + e.id, () => {
-          if (confirm('Retry this action on ' + e.id + '? It may repeat a side effect.'))
-            recover('retry');
-        }),
-      );
-    }
-    if (i && i === data.history.length - 1)
-      row.append(
-        button('Remove last step & replay', () => {
+    if (i && i === data.history.length - 1 && failed.length) {
+      const fix = el('div', null, 'fix');
+      fix.append(
+        button('Remove this step', () => {
           const flow = { ...data.flow, steps: data.flow.steps.slice(0, -1) };
           delete flow.scan;
           if (confirm('Start over and repeat all remaining steps?')) run({ op: 'open', flow });
         }),
       );
-    $('history').prepend(row);
+      row.append(fix);
+    }
+    return row;
   });
-  $('change').hidden = !data.comparison;
-  if (data.comparison) {
-    const compact = (s) =>
-      s.screens
-        .map(
-          (c) =>
-            c.id +
-            ' ' +
-            (c.error
-              ? 'failed'
-              : c.overflow == null
-                ? 'captured'
-                : c.overflow + ' px overflow · ' + c.controlHints + ' hints'),
-        )
-        .join(', ') +
-      (s.overflowingWidths ? ' · ' + s.overflowingWidths.length + ' overflowing samples' : '');
-    $('change').textContent =
-      'Before: ' + compact(data.comparison.before) + '  →  Replay: ' + compact(data.comparison.after);
-  }
+  rows.at(-1)?.classList.add('current');
+  $('history').replaceChildren(...rows);
+  if (!rows.length) $('history').append(el('li', 'Steps appear here as you or your agent work.', 'hint'));
   const scan = data.scan;
-  $('result').textContent = 'Find overflow, small controls and clipped labels at different widths.';
+  $('result').textContent = 'Resize one web screen and see where content starts to overflow.';
   if (scan) {
     const bad = scan.measurements.filter((m) => m.excess > 1);
     $('result').textContent =
-      scan.id + ' · ' + bad.length + ' of ' + scan.measurements.length + ' sampled widths overflow.';
+      bad.length + ' of ' + scan.measurements.length + ' widths overflow on ' + scan.id + '.';
     const risks = new Map();
     for (const measurement of scan.measurements)
       for (const item of measurement.controls || []) {
@@ -505,7 +586,7 @@ function render(data) {
       }
     if (risks.size) {
       const details = el('details');
-      details.append(el('summary', risks.size + ' control hints · first observed width'));
+      details.append(el('summary', risks.size + ' control hints'));
       for (const [name, width] of risks) details.append(el('p', width + ' px · ' + name));
       $('result').append(details);
     }
@@ -513,7 +594,7 @@ function render(data) {
       $('result').append(
         el(
           'p',
-          e.last + ' → ' + e.first + ' px · overflow ' + (e.overflow ? 'starts' : 'ends'),
+          'Overflow ' + (e.overflow ? 'starts' : 'ends') + ' between ' + e.last + ' and ' + e.first + ' px',
           e.overflow ? 'warn' : 'good',
         ),
       );
@@ -522,18 +603,23 @@ function render(data) {
       $('result').append(el('p', 'Check min-width and wrapping on ' + suspects.join(', ')));
   }
 }
-$('addWeb').onclick = () => {
-  $('open').hidden = !$('open').hidden;
-  $('addWeb').setAttribute('aria-expanded', String(!$('open').hidden));
-  $('addWeb').textContent = $('open').hidden ? 'Add website' : 'Hide website';
-  if (!$('open').hidden) $('url').focus();
+$('viewLive').onclick = () => {
+  view = 'live';
+  updateWall();
 };
+$('viewCompare').onclick = () => {
+  view = 'compare';
+  updateWall();
+};
+document.querySelector('.menu > div').addEventListener('click', () => {
+  document.querySelector('.menu').open = false;
+});
 $('open').onsubmit = (e) => {
   e.preventDefault();
   const value = $('url').value.trim();
   if (!value && !state?.native.length) {
     $('url').focus();
-    return error(Error('Enter a URL or try the example.'));
+    return error(Error('Enter your dev server URL, for example localhost:5173.'));
   }
   const local = /^(localhost|127\.0\.0\.1|\[::1\])([:/]|$)/i.test(value);
   const url = !value
@@ -569,10 +655,10 @@ $('sizes').onclick = () => {
   form.onsubmit = (e) => {
     e.preventDefault();
     custom = screens.map((s, i) => ({ ...s, width: +fields[i][0].value, height: +fields[i][1].value }));
-    $('sizes').textContent = 'Custom sizes';
+    $('sizes').textContent = 'Web sizes (custom)';
     dialog.close();
   };
-  $('detail').replaceChildren(el('h2', 'Viewports for the next open'), form);
+  $('detail').replaceChildren(el('h2', 'Web screen sizes for the next open'), form);
   dialog.showModal();
 };
 $('actionType').onchange = () => {
@@ -636,13 +722,14 @@ $('file').onchange = async (e) => {
   }
 };
 let watching = false,
+  agentSeen = false,
   nextFrame = 0;
 $('live').onclick = () => {
   watching = !watching;
   $('live').setAttribute('aria-pressed', String(watching));
-  $('live').textContent = watching ? 'Ⅱ Pause live' : '▶ Live view';
-  $('liveInfo').hidden = !watching;
-  $('timestamp').textContent = 'Waiting for the next capture…';
+  $('live').textContent = watching ? 'Live view on' : 'Live view';
+  $('interval').hidden = !watching;
+  $('timestamp').textContent = watching ? 'Waiting for the next capture' : '';
   nextFrame = 0;
 };
 $('interval').onchange = () => {
@@ -681,31 +768,43 @@ async function poll() {
           }
         }
         r.revision = state.revision;
-        $('timestamp').textContent =
-          'Last check ' + new Date().toLocaleTimeString() + ' · ' + (focusId || 'All screens');
+        $('timestamp').textContent = 'Updated ' + new Date().toLocaleTimeString();
       }
     }
     if (r.lastTool) {
-      const time = new Date(r.lastTool.time).toLocaleTimeString();
-      $('connect').textContent = 'Agent · ' + r.lastTool.op;
-      $('connect').title = 'Last MCP request at ' + time;
-      if ($('activity'))
-        $('activity').textContent = 'Last MCP request: ' + r.lastTool.op + ' at ' + time;
+      agentSeen = true;
+      const ago = Math.max(0, Math.round((Date.now() - r.lastTool.time) / 1000));
+      const did = {
+        state: 'looked at the screens',
+        refresh: 'refreshed the screens',
+        act: 'ran a step',
+        open: 'opened the app',
+        replay: 'replayed the journey',
+        scan: 'scanned widths',
+        recover: 'recovered a screen',
+        rect: 'measured an element',
+      };
+      const said =
+        'Agent ' +
+        (did[r.lastTool.op] || 'ran ' + r.lastTool.op) +
+        (ago < 5 ? ' just now' : ' ' + (ago < 90 ? ago + ' s' : Math.round(ago / 60) + ' min') + ' ago');
+      $('agent').textContent = said;
+      $('connect').title = 'Last MCP request at ' + new Date(r.lastTool.time).toLocaleTimeString();
+      if ($('activity')) $('activity').textContent = said;
     }
     if (!state?.cards.length) $('welcome').hidden = !!r.busy;
     showBusy(r.busy ? r.phase || 'Working on the next capture…' : null);
-    if (r.busy) $('status').textContent = 'Running…';
+    if (r.busy) status(r.phase || 'Working', 'busy');
     else if (state?.revision !== r.revision || $('status').textContent === 'Disconnected')
       await run({ op: 'state' });
-    else $('status').textContent = 'Local';
+    else status(agentSeen ? 'Agent connected' : 'Ready', agentSeen ? 'on' : '');
   } catch {
-    $('status').textContent = 'Disconnected';
+    status('Disconnected');
   } finally {
     setTimeout(poll, 1300);
   }
 }
 poll();
-$('demo').onclick = () => run({ op: 'open', flow: { url: 'https://playwright.dev/', screens: custom } });
 $('import').onclick = () => $('file').click();
 // Persist only when explicitly requested, per browser origin. No URLs or accessibility text.
 let archive;
