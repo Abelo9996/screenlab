@@ -93,3 +93,35 @@ test('a JDK newer than Gradle supports is reported, not used', async () => {
   });
   assert.equal(both.jdk, '/Applications/Android Studio.app/Contents/jbr/Contents/Home');
 });
+
+test('Android fill falls back to a unique placeholder when the label misses', async () => {
+  const { Native } = await import('../lib/native.js');
+  const calls = [];
+  const snapshot = {
+    nodes: [
+      { ref: 'e3', kind: 'text-field', placeholder: 'Name' },
+      { ref: 'e4', kind: 'button', label: 'Join' },
+    ],
+  };
+  const native = new Native('android:emulator-5554:org.example.walk', async (args) => {
+    calls.push(args.slice(0, 3));
+    if (args[1] === 'label="Name"') throw Error('Selector did not match: label="Name"');
+    if (args[0] === 'snapshot') return JSON.stringify(snapshot);
+    return '';
+  });
+  await native.act({ action: 'fill', text: 'Name', value: 'Ada' });
+  assert.deepEqual(calls.at(-1), ['fill', '@e3', 'Ada']);
+  await native.act({ action: 'click', text: 'Join' });
+  assert.deepEqual(calls.at(-1), ['press', 'label="Join"', '--settle']);
+  snapshot.nodes.push({ ref: 'e9', placeholder: 'name' });
+  await assert.rejects(native.act({ action: 'fill', text: 'Name', value: 'Ada' }), /did not match/);
+});
+
+test('Android wait stable returns once two frames match and fails on endless motion', async () => {
+  const { Native } = await import('../lib/native.js');
+  const native = new Native('android:emulator-5554:org.example.walk', async () => '');
+  const frames = ['a', 'b', 'c', 'c'].map((x) => Buffer.from(x));
+  await native.untilStable(async () => frames.shift(), 2000, 1);
+  let n = 0;
+  await assert.rejects(native.untilStable(async () => Buffer.from(String(n++)), 50, 5), /stabilize/);
+});
