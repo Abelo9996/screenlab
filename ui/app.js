@@ -225,6 +225,11 @@ function card(c) {
   box._size = { w: c.width || 390, h: c.height || 844 };
   const [name, sub] = screenName(c);
   const head = el('h3', name);
+  head.title = 'Click to focus this screen';
+  head.onclick = () => {
+    focusId = focusId === c.id ? null : c.id;
+    updateWall();
+  };
   head.append(el('span', sub, 'sub'));
   const bad = c.error || c.metrics?.excess > 1;
   head.append(el('span', verdict(c), 'tag' + (bad ? ' warn' : '')));
@@ -358,6 +363,7 @@ function card(c) {
   return box;
 }
 const markedRevision = {};
+const hiddenIds = new Set();
 let feed, videoId;
 function stopStream(message = '') {
   feed?.abort();
@@ -433,9 +439,15 @@ function fit() {
     tall = Math.max(320, innerHeight - wall.getBoundingClientRect().top - 90);
   const total = sizes.reduce((n, s) => n + s.w, 0);
   const highest = Math.max(...sizes.map((s) => s.h));
-  const scale = Math.min(tall / highest, room / total, 1.25);
+  const zoom = Number($('zoom').value) || 1;
+  // Try one row, two rows and so on, and keep the arrangement that draws the screens largest.
+  let best = 0;
+  for (let rows = 1; rows <= Math.min(3, boxes.length); rows++)
+    best = Math.max(best, Math.min((tall - 60 * (rows - 1)) / rows / highest, (room * rows) / total / 1.15));
+  const scale = Math.min(best, 1.25) * zoom;
+  wall.classList.toggle('zoomed', zoom > 1);
   boxes.forEach((b, i) => {
-    b.style.width = narrow ? '100%' : Math.max(200, Math.floor(sizes[i].w * scale)) + 'px';
+    b.style.width = narrow ? '100%' : Math.max(140, Math.floor(sizes[i].w * scale)) + 'px';
   });
 }
 addEventListener('resize', () => state?.cards.length && fit());
@@ -452,7 +464,8 @@ function updateWall() {
       active.axe ||
       state.native.some((n) => n.id === 'android' && n.id === focusId)
     );
-  const cards = state.cards.filter((c) => !focusId || focusId === c.id);
+  const cards = state.cards.filter((c) => (!focusId || focusId === c.id) && !hiddenIds.has(c.id));
+  showList();
   $('wall').classList.toggle('focused', !!focusId);
   $('wall').replaceChildren(...cards.map(card));
   fit();
@@ -546,7 +559,9 @@ function render(data) {
   $('devices').textContent = data.native.length ? 'Devices (' + data.native.length + ')' : 'Add device';
   if (!data.cards.some((c) => c.id === focusId)) focusId = null;
   $('welcome').hidden = !!data.cards.length || data.busy;
-  for (const id of ['toolbar', 'rail']) $(id).hidden = !data.cards.length;
+  $('toolbar').hidden = !data.cards.length;
+  $('rail').hidden = !data.cards.length && !chat;
+  if (chat && !data.cards.length) $('welcome').hidden = true;
   updateWall();
   $('pin').textContent = baseline ? 'Clear baseline' : 'Pin baseline';
   list('target', ['', ...data.cards.filter((c) => !c.preview).map((c) => c.id)]);
@@ -627,8 +642,8 @@ $('viewCompare').onclick = () => {
   view = 'compare';
   updateWall();
 };
-document.querySelector('.menu > div').addEventListener('click', () => {
-  document.querySelector('.menu').open = false;
+document.querySelector('#moreMenu > div').addEventListener('click', () => {
+  $('moreMenu').open = false;
 });
 $('open').onsubmit = (e) => {
   e.preventDefault();
@@ -786,6 +801,10 @@ async function poll() {
         r.revision = state.revision;
         $('timestamp').textContent = 'Updated ' + new Date().toLocaleTimeString();
       }
+    }
+    if (r.chatRevision !== chatRevision) {
+      chatRevision = r.chatRevision;
+      await loadChat();
     }
     if (r.lastTool) {
       agentSeen = true;
@@ -1253,3 +1272,162 @@ $('devices').onclick = async () => {
   };
   panel.append(form);
 };
+
+// Chat with a coding agent, and choose which screens to show and how large.
+let chat = null,
+  shownChat,
+  chatRevision = -1;
+function showList() {
+  const list = $('showList');
+  list.replaceChildren(
+    ...state.cards.map((c) => {
+      const label = el('label');
+      const box = el('input');
+      box.type = 'checkbox';
+      box.checked = !hiddenIds.has(c.id);
+      box.onchange = () => {
+        box.checked ? hiddenIds.delete(c.id) : hiddenIds.add(c.id);
+        updateWall();
+      };
+      const [name, sub] = screenName(c);
+      label.append(box, ' ' + name + ' · ' + sub);
+      return label;
+    }),
+  );
+}
+$('zoom').oninput = () => state?.cards.length && fit();
+$('wall').addEventListener(
+  'wheel',
+  (e) => {
+    if (!e.ctrlKey && !e.metaKey) return;
+    e.preventDefault();
+    const z = $('zoom');
+    z.value = Math.min(2.5, Math.max(0.5, Number(z.value) - Math.sign(e.deltaY) * 0.1)).toFixed(1);
+    fit();
+  },
+  { passive: false },
+);
+function tab(which) {
+  $('tabChat').setAttribute('aria-pressed', String(which === 'chat'));
+  $('tabJourney').setAttribute('aria-pressed', String(which === 'journey'));
+  $('chatPane').hidden = which !== 'chat';
+  $('journeyPane').hidden = which !== 'journey';
+}
+$('tabChat').onclick = () => tab('chat');
+$('tabJourney').onclick = () => tab('journey');
+async function chatApi(input) {
+  const r = await api(input);
+  if ('chat' in r) {
+    chat = r.chat;
+    renderChat();
+  }
+  return r;
+}
+async function loadChat() {
+  try {
+    const r = await chatApi({ op: 'chats', id: chat?.id });
+    projects(r.projects);
+  } catch {}
+}
+function projects(rows = []) {
+  $('projects').hidden = !rows.length;
+  $('projectList').replaceChildren(
+    ...rows.slice(0, 8).map((p) =>
+      button(p.name + (p.idea ? ' · ' + p.idea.slice(0, 60) : ''), () => {
+        $('start').dataset.root = p.root;
+        $('projectNote').textContent = 'Continuing ' + p.name + '. Describe the next change.';
+        $('idea').placeholder = 'What should change in ' + p.name + '?';
+        $('idea').focus();
+      }),
+    ),
+  );
+}
+function renderChat() {
+  const has = !!chat;
+  if (state) $('rail').hidden = !state.cards.length && !has;
+  if (!has) return;
+  if (state && !state.cards.length) {
+    $('welcome').hidden = true;
+    $('wall').replaceChildren(el('p', 'Screens appear here as soon as the agent starts the app.', 'hint'));
+  }
+  if (shownChat !== chat.id) {
+    shownChat = chat.id;
+    tab('chat');
+  }
+  const names = { claude: 'Claude Code', codex: 'Codex', custom: 'Custom CLI' };
+  $('chatHead').textContent =
+    names[chat.client] + ' · ' + chat.name + ' · ' + (chat.status === 'working' ? 'working' : 'waiting for you');
+  const box = $('messages');
+  const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+  box.replaceChildren(
+    ...chat.messages.map((m) => {
+      const div = el('div', null, 'msg ' + m.role + (m.failed ? ' failed' : ''));
+      // Light markdown: **bold** and `code`, built as nodes so agent text is never parsed as HTML.
+      for (const part of m.text.split(/(\*\*[^*]+\*\*|`[^`]+`)/))
+        if (/^\*\*.+\*\*$/.test(part)) div.append(el('strong', part.slice(2, -2)));
+        else if (/^`.+`$/.test(part)) div.append(el('code', part.slice(1, -1)));
+        else if (part) div.append(part);
+      return div;
+    }),
+  );
+  if (chat.status === 'working') box.append(el('div', 'Working…', 'msg tool pending'));
+  if (atEnd) box.scrollTop = box.scrollHeight;
+  $('asks').replaceChildren(
+    ...chat.asks.map((a) => {
+      const card = el('div', null, 'ask');
+      card.append(el('strong', 'Allow this?'), el('p', a.text));
+      const row = el('div', null, 'line');
+      const answer = (allow, always) => chatApi({ op: 'chat.answer', id: chat.id, ask: a.id, allow, always }).catch(error);
+      row.append(
+        button('Allow', () => answer(true)),
+        button('Deny', () => answer(false)),
+        button('Allow all in this chat', () => answer(true, true)),
+      );
+      row.firstChild.className = 'primary';
+      card.append(row);
+      return card;
+    }),
+  );
+  $('stopChat').disabled = chat.status !== 'working';
+  if (state?.cards.length) fit();
+}
+$('client').onchange = () => {
+  $('command').hidden = $('client').value !== 'custom';
+};
+$('start').onsubmit = async (e) => {
+  e.preventDefault();
+  const platforms = [...document.querySelectorAll('input[name=platform]:checked')].map((b) => b.value);
+  if (!platforms.length) return error(Error('Pick at least one platform.'));
+  try {
+    error();
+    await chatApi({
+      op: 'chat.start',
+      client: $('client').value,
+      command: $('command').value || undefined,
+      idea: $('idea').value,
+      platforms,
+      root: $('start').dataset.root || undefined,
+    });
+    $('idea').value = '';
+  } catch (err) {
+    error(err);
+  }
+};
+$('say').onsubmit = async (e) => {
+  e.preventDefault();
+  if (!chat) return;
+  try {
+    error();
+    await chatApi({ op: 'chat.send', id: chat.id, text: $('sayText').value });
+    $('sayText').value = '';
+  } catch (err) {
+    error(err);
+  }
+};
+$('sayText').onkeydown = (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    $('say').requestSubmit();
+  }
+};
+$('stopChat').onclick = () => chat && chatApi({ op: 'chat.stop', id: chat.id }).catch(error);

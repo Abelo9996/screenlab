@@ -42,8 +42,10 @@
           <option value="15">every 15 s</option>
         </select>
         <span id="timestamp"></span>
+        <label class="zoom">Size <input type="range" id="zoom" min="0.5" max="2.5" step="0.1" value="1" aria-label="Screen size" /></label>
+        <details class="menu" id="showMenu"><summary>Show</summary><div id="showList"></div></details>
         <button id="video" hidden>Stream</button>
-        <details class="menu">
+        <details class="menu" id="moreMenu">
           <summary>More</summary>
           <div>
             <button id="timeline">Timeline</button>
@@ -63,24 +65,49 @@
         <div id="compare" hidden></div>
         <div id="welcome" hidden>
           <h2>Give your coding agent eyes on your app.</h2>
-          <p>
-            Open your dev server above, or add an iOS Simulator or Android Emulator. Then connect Claude Code
-            or Codex and watch every screen while it works.
-          </p>
-          <ol>
-            <li><strong>Open</strong> localhost or a URL</li>
-            <li><strong>Add device</strong> for iOS or Android</li>
-            <li><strong>Connect agent</strong> and give it a task</li>
-          </ol>
-          <button type="button" id="import">Open a saved journey</button>
-        </div>
+          <p>Describe an app or a change. Your agent builds it while every screen updates here.</p>
+          <form id="start">
+            <textarea id="idea" rows="4" aria-label="What should the agent build?" placeholder="A habit tracker with a streak calendar and reminders"></textarea>
+            <fieldset class="chips" aria-label="Platforms">
+              <label><input type="checkbox" name="platform" value="web" checked /> Web</label>
+              <label><input type="checkbox" name="platform" value="ios" checked /> iOS</label>
+              <label><input type="checkbox" name="platform" value="android" checked /> Android</label>
+            </fieldset>
+            <div class="line">
+              <select id="client" aria-label="Agent">
+                <option value="claude">Claude Code</option>
+                <option value="codex">Codex</option>
+                <option value="custom">Other CLI</option>
+              </select>
+              <input id="command" hidden placeholder="gemini -p {prompt}" aria-label="CLI command with {prompt}" />
+              <button class="primary">Start building</button>
+            </div>
+            <p class="fine" id="projectNote"></p>
+          </form>
+          <section id="projects" hidden>
+            <h3>Your projects</h3>
+            <div id="projectList"></div>
+          </section>
+          <p class="fine">Or open a running app with the URL bar above, or <button type="button" class="link" id="import">a saved journey</button>.</p>
+</div>
       </div>
     </main>
     <aside id="rail" hidden>
-      <section>
-        <h2 id="railTitle">Journey</h2>
-        <p id="agent">No agent connected</p>
+      <nav class="views" aria-label="Panel">
+        <button type="button" id="tabChat" aria-pressed="false">Chat</button>
+        <button type="button" id="tabJourney" aria-pressed="true">Journey</button>
+      </nav>
+      <section id="chatPane" hidden>
+        <p class="fine" id="chatHead">No chat yet. Describe an app on the home screen (clear the URL and press Open) to start one.</p>
+        <div id="messages" aria-live="polite"></div>
+        <div id="asks"></div>
+        <form id="say">
+          <textarea id="sayText" rows="2" aria-label="Message the agent" placeholder="Ask for a change"></textarea>
+          <div class="line"><button class="primary">Send</button><button type="button" id="stopChat">Stop</button></div>
+        </form>
       </section>
+      <section id="journeyPane">
+        <p id="agent">No agent connected</p>
       <ol id="history"></ol>
       <details id="stepBox">
         <summary>Run a step yourself</summary>
@@ -122,6 +149,7 @@
         <button id="save">Save journey</button><button id="load">Open journey</button>
         <input type="file" accept=".json" id="file" hidden />
       </div>
+      </section>
       <p class="fine">Local only. Use test data: replays repeat every step, and captures can hold private data.</p>
     </aside>
   </div>

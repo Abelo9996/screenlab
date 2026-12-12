@@ -96,7 +96,7 @@ test('MCP and dashboard share a journey, locate both boundaries, then verify a r
     assert.equal(result.content[2].mimeType, 'image/png');
     return JSON.parse(result.content[0].text);
   };
-  assert.equal((await client.listTools()).tools.length, 8);
+  assert.equal((await client.listTools()).tools.length, 9);
   const flow = {
     url: 'http://127.0.0.1:' + site.address().port,
     screens: [{ id: 'phone', width: 390, height: 844 }],
@@ -125,7 +125,7 @@ test('MCP and dashboard share a journey, locate both boundaries, then verify a r
   assert.match(await page.locator('.copyBox pre').first().textContent(), /codex mcp add screenlab/);
   await page.waitForSelector('#activity:text("Agent")');
   await page.keyboard.press('Escape');
-  await page.click('.menu summary');
+  await page.click('#moreMenu summary');
   await page.click('#brief');
   assert.match(await page.locator('.copyBox pre').textContent(), /Leave the files unchanged/);
   await page.getByText('Fix and verify', { exact: true }).click();
@@ -143,7 +143,7 @@ test('MCP and dashboard share a journey, locate both boundaries, then verify a r
   await drop.click();
   await drop.waitFor({ state: 'detached' });
   assert.equal(lab.history.length, 1);
-  await page.click('.menu summary');
+  await page.click('#moreMenu summary');
   await page.click('#pin');
   assert.equal(await page.evaluate(() => document.body.scrollWidth), 375);
   const next = await call('act', { step: { action: 'click', text: 'Show receipt' } });
