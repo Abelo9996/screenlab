@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -9,7 +10,7 @@ import { command, journey, explain } from '../lib/lab.js';
 const root = new URL('../', import.meta.url);
 const read = (f) => readFileSync(new URL(f, root), 'utf8');
 const docs = ['README.md', 'docs/AGENTS.md', 'docs/LIVE.md', 'docs/CI.md', 'docs/START.md', 'docs/TERMINAL.md'];
-const help = execFileSync(process.execPath, [new URL('bin/screenlab.js', root).pathname, 'send', '--help'], {
+const help = execFileSync(process.execPath, [fileURLToPath(new URL('bin/screenlab.js', root)), 'send', '--help'], {
   encoding: 'utf8',
 });
 
