@@ -45,7 +45,10 @@ try {
   });
   for (const card of state.cards) {
     assert.ifError(card.error);
-    assert.ok(card.image && card.tree);
+    assert.ok(
+      card.image && card.tree,
+      card.id + ' missing ' + (!card.image ? 'capture' : 'tree') + ' ' + (card.warning || ''),
+    );
   }
   console.log(
     'Both screens ready',

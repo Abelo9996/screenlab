@@ -17,6 +17,7 @@
   <main>
     <div class="platforms">
       <strong>Platforms</strong><span id="webLabel">Web</span>
+      <button type="button" id="addWeb" hidden aria-expanded="false">Add website</button>
       <button type="button" id="devices">iOS Simulator · Android Emulator ＋</button>
     </div>
     <form id="open">
@@ -42,74 +43,83 @@
     <p id="videoStatus" role="status" hidden></p>
     <p id="change" hidden></p>
     <div id="busy" role="status" hidden>Preparing screens…</div>
-    <div id="wall"></div>
-    <div id="welcome" hidden>
-      <div>
-        <small>WEB &nbsp; / &nbsp; iOS &nbsp; / &nbsp; ANDROID</small>
-        <h2>See what your <br />agent sees.</h2>
-        <p>
-          Open a website, attach an iOS or Android app, or run them together. Follow live updates as your
-          agent works.
-        </p>
-        <button class="primary" id="demo">Try web demo ↗</button>
-        <button id="import">Import journey</button>
+    <div id="desk">
+      <div id="wall"></div>
+      <div id="welcome" hidden>
+        <div>
+          <small>WEB &nbsp; / &nbsp; iOS &nbsp; / &nbsp; ANDROID</small>
+          <h2>See what your <br />agent sees.</h2>
+          <p>
+            Open a website, attach an iOS or Android app, or run them together. Follow live updates as
+            your agent works.
+          </p>
+          <button class="primary" id="demo">Try web demo ↗</button>
+          <button id="import">Import journey</button>
+        </div>
+        <img
+          src="/preview.png"
+          alt="Recorded examples from Android Settings, Playwright on the web and iOS Simulator"
+        />
       </div>
-      <img
-        src="/preview.png"
-        alt="Recorded examples from Android Settings, Playwright on the web and iOS Simulator"
-      />
-    </div>
-    <div id="liveInfo" hidden>
-      <span id="timestamp"></span>
-      <select id="interval" aria-label="Live capture interval">
-        <option value="2">2 seconds</option>
-        <option value="5" selected>5 seconds</option>
-        <option value="15">15 seconds</option>
-      </select>
-    </div>
-    <p id="guide" hidden></p>
-    <form id="action" hidden>
-      <select id="target" aria-label="Target"></select>
-      <select id="actionType" aria-label="Action">
-        <option value="click">Click</option>
-        <option value="fill">Fill</option>
-        <option value="expect">Expect</option>
-        <option value="key">Key</option>
-        <option value="scroll">Scroll</option>
-        <option value="inspect">Refresh</option>
-      </select>
-      <input id="text" aria-label="Target text" placeholder="Exact text or label" />
-      <input id="value" aria-label="Value" placeholder="Value" hidden />
-      <select id="direction" aria-label="Direction" hidden>
-        <option>down</option>
-        <option>up</option>
-      </select>
-      <button class="primary">Run step →</button>
-    </form>
-    <section id="tools" hidden>
-      <article>
-        <div class="line">
-          <h2>Journey</h2>
-          <button id="load">Import</button><button id="save">Export ↓</button>
+      <div id="controls">
+        <div id="liveInfo" hidden>
+          <span id="timestamp"></span>
+          <select id="interval" aria-label="Live capture interval">
+            <option value="2">2 seconds</option>
+            <option value="5" selected>5 seconds</option>
+            <option value="15">15 seconds</option>
+          </select>
         </div>
-        <input type="file" accept=".json" id="file" hidden />
-        <div id="history"></div>
-      </article>
-      <article>
-        <div class="line">
-          <h2>Layout stress test</h2>
-          <small>CSS pixels</small>
-        </div>
-        <form id="scan">
-          <select id="screen" aria-label="Screen to resize"></select>
-          <label>From<input type="number" id="from" value="320" min="240" max="2560" required /></label>
-          <label>To<input type="number" id="to" value="480" min="240" max="2560" required /></label>
-          <label>Step<input type="number" id="step" value="16" min="1" max="320" required /></label>
-          <button>Scan widths</button>
+        <p id="guide" hidden></p>
+        <form id="action" hidden>
+          <select id="target" aria-label="Target"></select>
+          <select id="actionType" aria-label="Action">
+            <option value="click">Click</option>
+            <option value="fill">Fill</option>
+            <option value="expect">Expect</option>
+            <option value="type">Type at cursor</option>
+            <option value="key">Key</option>
+            <option value="back">Back</option>
+            <option value="home">Home</option>
+            <option value="scroll">Scroll</option>
+            <option value="inspect">Refresh</option>
+          </select>
+          <input id="text" aria-label="Target text" placeholder="Exact text or label" />
+          <input id="value" aria-label="Value" placeholder="Value" hidden />
+          <select id="direction" aria-label="Direction" hidden>
+            <option>down</option>
+            <option>up</option>
+          </select>
+          <button class="primary">Run step →</button>
         </form>
-        <div id="result"></div>
-      </article>
-    </section>
+        <section id="tools" hidden>
+          <article>
+            <div class="line">
+              <h2>Journey</h2>
+              <button id="load">Import</button><button id="save">Export ↓</button>
+            </div>
+            <input type="file" accept=".json" id="file" hidden />
+            <div id="history"></div>
+          </article>
+          <article>
+            <div class="line">
+              <h2>Layout stress test</h2>
+              <small>CSS pixels</small>
+            </div>
+            <form id="scan">
+              <select id="screen" aria-label="Screen to resize"></select>
+              <label
+                >From<input type="number" id="from" value="320" min="240" max="2560" required
+              /></label>
+              <label>To<input type="number" id="to" value="480" min="240" max="2560" required /></label>
+              <label>Step<input type="number" id="step" value="16" min="1" max="320" required /></label>
+              <button>Scan widths</button>
+            </form>
+            <div id="result"></div>
+          </article>
+        </section>
+      </div>
+    </div>
     <footer>
       Local session · Use test data. Replaying repeats interactions. Captures and journey files can
       contain private data.

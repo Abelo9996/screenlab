@@ -1,10 +1,16 @@
 name: iOS interaction
 on:
   workflow_dispatch:
+    inputs:
+      suite:
+        type: choice
+        default: all
+        options: [all, ios, hybrid]
 permissions:
   contents: read
 jobs:
   ios:
+    if: inputs.suite != 'hybrid'
     runs-on: macos-26
     timeout-minutes: 22
     steps:
@@ -52,3 +58,30 @@ jobs:
           name: ios-control
           path: .screenlab/proof/*.png
           retention-days: 5
+  hybrid:
+    if: inputs.suite != 'ios'
+    runs-on: macos-26
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Install AXe and prepare independent Capacitor test project
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL https://github.com/cameroncooke/AXe/releases/download/v2.2.0/AXe-macOS-v2.2.0-universal.tar.gz -o axe.tgz
+          echo '456772eeec29cc3a4bcdf7f8fa46dfea39aa5e21350feea027e7e7c2f1c76922  axe.tgz' | shasum -a 256 -c -
+          mkdir bridge
+          tar xzf axe.tgz -C bridge
+          echo "$RUNNER_TEMP/bridge" >> "$GITHUB_PATH"
+          mkdir -p hybrid/www
+          cd hybrid
+          npm init -y
+          npm install @capacitor/cli@8 @capacitor/core@8 @capacitor/ios@8
+          echo '<html><head></head><body>Bundled fallback</body></html>' > www/index.html
+          npx cap init Walk org.example.walk --web-dir www
+          npx cap add ios
+      - name: Launch, drive, replay and stop
+        run: node checks/hybrid.mjs

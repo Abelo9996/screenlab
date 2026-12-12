@@ -1,6 +1,11 @@
 name: Platform smoke tests
 on:
   workflow_dispatch:
+    inputs:
+      platform:
+        type: choice
+        options: [all, android, ios]
+        default: all
 permissions:
   contents: read
 jobs:
@@ -9,12 +14,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - platform: ios
-            host: macos-15
-          - platform: android
-            host: ubuntu-latest
-    runs-on: ${{ matrix.host }}
+        platform: ${{ fromJSON(inputs.platform == 'ios' && '["ios"]' || inputs.platform == 'android' && '["android"]' || '["ios","android"]') }}
+    runs-on: ${{ matrix.platform == 'ios' && 'macos-15' || 'ubuntu-latest' }}
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -71,6 +72,19 @@ jobs:
         run: |
           npx playwright-core install chromium
           node checks/connected.mjs android
+      - name: Inspect a Capacitor WebView on Android
+        if: matrix.platform == 'android'
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          mkdir -p "$RUNNER_TEMP/walk/www"
+          cd "$RUNNER_TEMP/walk"
+          npm init -y
+          npm install @capacitor/cli@8 @capacitor/core@8 @capacitor/android@8
+          echo '<html><head><meta name="viewport" content="width=device-width"></head><body style="padding:80px 20px"><input aria-label="Name" placeholder="Name"><button>Join</button></body></html>' > www/index.html
+          npx cap init Walk org.example.walk --web-dir www
+          npx cap add android
+          node "$GITHUB_WORKSPACE/checks/android-hybrid.mjs"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:

@@ -1,5 +1,27 @@
 # Connect a coding agent
 
+## Drive a running lab from the shell
+
+Start `screenlab dev ios` or `screenlab ui` first. Use `screenlab send --help` for the command list. Pass the printed port with `--port` if it differs from the default. The examples use POSIX shell quoting and disposable data.
+
+```sh
+screenlab send '{"op":"state","detail":"summary"}'
+screenlab send '{"op":"state","refresh":true,"detail":"tree","screen":"ios"}'
+screenlab send '{"op":"refresh","target":"ios","detail":"image"}' --out frames/before
+screenlab send '{"op":"act","step":{"action":"tap","target":"ios","x":110,"y":150}}'
+screenlab send '{"op":"act","step":{"action":"type","target":"ios","value":"Ada"}}'
+screenlab send '{"op":"act","step":{"action":"swipe","target":"ios","x":180,"y":380,"endX":180,"endY":160,"ms":350}}' --out frames/after
+```
+
+The CLI uses the same step and evidence fields as MCP. Use `op` with `open` and a `flow`, `state`, `refresh`, `act` and a `step`, `scan` and a `scan`, or `replay`. CLI replay runs immediately. MCP replay requires confirmation. Both can submit forms again. Relaunching an app preserves its stored data.
+
+- `state` shows progress in `busy` and `phase`. Add `refresh:true` to recapture. A capture retry preserves the journey. A failed assertion or input remains failed.
+- `detail:"image"` skips native tree collection on refresh and act. Use `--out` to write PNGs. The CLI omits base64 from stdout. Request a fresh tree after an image-only step. The default is full capture. `roundTripMs` covers the local request and response. Native card `timings` reports capture phases in milliseconds.
+- iOS AXe coordinates are **points**. Divide image pixels by `scale` and stay inside `width` and `height`. Android uses display pixels. Use a single `target` for tap, type, swipe, drag, back and home. Drag accepts the same fields as swipe. For custom scroll supply `value` up or down, `target`, `x`, `y` and positive `distance`.
+- On iOS with AXe, verify a visible field before submitting. For example, use `screenlab send '{"op":"act","step":{"target":"ios","action":"expect","text":"Name","value":"Ada"}}'`. This requires an exact accessibility value. Avoid secrets and masked fields. If the check fails, inspect the screenshot before trying again.
+- `type` sends `value` to the focused field. Native `key` accepts `return` or `delete`. On iOS, back is a left-edge gesture and depends on app navigation. Home leaves the app. Use `wait` with `ms` or use `value:"stable"` on AXe for matching frames within five seconds. Animations or a blinking cursor can prevent a stable frame.
+- `--max-steps 200` on the workspace or batch command raises the default 60-step limit. Maximum 1,000 steps, subject to the request body limit. Use test credentials only. Reports and journeys can contain everything typed. An errored card prints its target on stderr and exits nonzero even when a report was written.
+
 ## Launch a connected CLI
 
 From your project with a workspace already running, use `screenlab agent claude` or `screenlab agent codex`. Add `--fix` for a repair prompt. The launcher uses the installed client interactively with its usual permission prompts. Claude receives only this MCP configuration for the session. Codex receives temporary Screenlab overrides. Both commands use existing user credentials and can incur normal model usage. The launcher does not edit client settings.

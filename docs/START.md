@@ -23,6 +23,21 @@ Run `screenlab doctor` in a trusted project folder. It reads local metadata and 
 
 These are conventional layouts. Custom build systems, signing, product flavors, monorepos, complex schemes and dynamic manifests can require a manual build. Screenlab does not provision SDKs, accept licenses or change signing settings. Native build automation is experimental. The [verification record](VERIFY.md) lists the combinations tested.
 
+## Capacitor
+
+Run `screenlab doctor` at the project root. It reads a literal appId from capacitor.config.json, .ts or .js without executing project code. For a first build, build the web assets and run `npx cap sync ios` or `npx cap sync android` yourself. Use `screenlab dev ios` for the standard ios/App project or `screenlab dev android` for the Android wrapper.
+
+For iOS hot reload, start your own dev server and use its trusted loopback URL. Choose one command.
+
+```sh
+screenlab dev ios --live-url http://127.0.0.1:5173
+screenlab dev ios --install ./build/App.app --live-url http://127.0.0.1:5173
+```
+
+Screenlab changes server.url in a temporary copy of the simulator app and deletes that copy after installation. The installed app continues to load that URL until you reinstall without the flag. Only point it at code you trust because the page can use native plugins.
+
+On a sparse iOS tree, AXe 2.2.0 can expose visible WebKit controls. Look for rows with `web:true`. Try click, expect or fill with a unique exact label. Fill types at the cursor. Static page text, custom controls and covered fields may be missing. Use the screenshot, tap and type, or open the URL separately in a web screen. That browser has separate cookies and storage.
+
 ## Native prerequisites and fallback
 
 Use a Mac with Xcode, its command line tools and an installed iOS Simulator runtime. For input and streaming install [AXe](https://github.com/cameroncooke/AXe) with `brew install cameroncooke/axe/axe`. For Android, use Android Studio's SDK Manager to install Platform Tools, Build Tools, Emulator, Command-line Tools and a Google APIs system image matching your CPU. Set ANDROID_HOME for a custom SDK path. AVD creation expects a Pixel 6 hardware profile. You can instead create an AVD named Screenlab in Device Manager.
@@ -61,4 +76,4 @@ These start your installed CLI with temporary MCP settings and a prompt. No stor
 - If the web server prints no local URL, start it separately and use `screenlab ui URL`. Install Chrome or run `npx playwright-core install chromium` in the Screenlab checkout.
 - If a build succeeds but the UI is unchanged, check the bundler, rebuild or relaunch. A refresh captures the visible screen without rebuilding anything.
 - If iOS control fails, try `--preview` or choose Live preview. Confirm Xcode and the installed AXe version with `screenlab doctor`.
-- Use Ctrl+C in the launcher terminal to stop the workspace and any web server it started.
+- Run `screenlab stop` on the same port, or use Ctrl+C. A dedicated iOS simulator booted by this dev session shuts down too. Use `screenlab stop --keep-device` to leave it running. Pre-existing devices stay running.

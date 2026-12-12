@@ -2,10 +2,24 @@ export type Engine = 'chromium' | 'firefox' | 'webkit';
 export type Viewport = { id: string; width: number; height: number };
 type Locator = { text: string; role?: string } | { selector: string };
 export type Step = { target?: string } & (
-  | ({ action: 'click' | 'expect' } & Locator)
+  | ({ action: 'click' } & Locator)
+  | ({ action: 'expect'; value?: string } & Locator)
   | ({ action: 'fill'; value: string } & Locator)
   | { action: 'key'; value: string }
-  | { action: 'scroll'; value: 'up' | 'down' }
+  | { action: 'scroll'; value: 'up' | 'down'; x?: number; y?: number; distance?: number }
+  | {
+      action: 'swipe' | 'drag';
+      target: string;
+      x: number;
+      y: number;
+      endX: number;
+      endY: number;
+      ms?: number;
+    }
+  | { action: 'type'; target: string; value: string }
+  | { action: 'wait'; ms: number }
+  | { action: 'wait'; value: 'stable' }
+  | { action: 'home' | 'back'; target: string }
   | { action: 'tap'; target: string; x: number; y: number }
   | {
       action: 'simulate';
@@ -26,12 +40,14 @@ export type Step = { target?: string } & (
 );
 export type Scan = { target: string; from?: number; to?: number; step?: number };
 export type Journey = { url?: string; screens?: Viewport[]; steps?: Step[]; scan?: Scan };
-export type Command =
+export type Command = { detail?: 'full' | 'tree' | 'image' | 'summary'; screen?: string } & (
   | { op: 'open'; flow: Journey }
   | { op: 'act'; step: Step }
   | { op: 'scan'; scan: Scan }
   | { op: 'refresh'; target?: string }
-  | { op: 'state' | 'replay' };
+  | { op: 'state'; refresh?: boolean }
+  | { op: 'replay' }
+);
 
 export interface Measurement {
   width: number;
@@ -54,6 +70,10 @@ export interface Capture {
   emulator?: boolean;
   axe?: boolean;
   preview?: boolean;
+  scale?: number;
+  timings?: Record<string, number>;
+  warning?: string;
+  captureFailed?: boolean;
   refreshError?: string;
   title?: string;
   url?: string;
@@ -71,9 +91,11 @@ type Summary = { screens: Outcome[]; overflowingWidths?: number[]; transitions?:
 export interface Poll {
   revision: number;
   busy?: boolean;
+  phase?: string;
 }
 export interface State extends Poll {
   busy: boolean;
+  maxSteps: number;
   engine: Engine;
   flow?: Journey;
   cards: Capture[];
@@ -109,5 +131,6 @@ export function connectLab(options?: { port?: number }): Connection;
 export function createWorkspace(options?: {
   engine?: Engine;
   native?: string[];
+  maxSteps?: number;
   port?: number;
 }): Promise<Workspace>;

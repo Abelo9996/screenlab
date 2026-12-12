@@ -4,8 +4,17 @@ import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { junit } from '../lib/junit.js';
 import { setup, showBrowser } from '../lib/setup.js';
-import { sdkPaths, doctor, project, startWeb, boot, nativeDev } from '../lib/project.js';
-import { Lab } from '../lib/lab.js';
+import {
+  command as runTool,
+  sdkPaths,
+  doctor,
+  project,
+  startWeb,
+  boot,
+  nativeDev,
+} from '../lib/project.js';
+import { Native } from '../lib/native.js';
+import { Lab, actions, command, explain } from '../lib/lab.js';
 import { serve, send } from '../lib/server.js';
 
 async function main() {
@@ -13,6 +22,10 @@ async function main() {
   const { values: v, positionals: p } = parseArgs({
     allowPositionals: true,
     options: {
+      version: { type: 'boolean', short: 'V' },
+      'max-steps': { type: 'string' },
+      'keep-device': { type: 'boolean' },
+      'live-url': { type: 'string' },
       app: { type: 'string' },
       install: { type: 'string' },
       preview: { type: 'boolean' },
@@ -33,8 +46,30 @@ async function main() {
       strict: { type: 'boolean' },
     },
   });
+  if (v.version)
+    return console.log(
+      JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')).version,
+    );
+  if (v.help && p[0] === 'send')
+    return console.log(`screenlab send '<JSON>' [--port 4179] [--out directory]
+Ops: state [refresh], refresh [target], open (flow), act (step), scan (scan), replay (repeats side effects).
+Evidence: screen filters details. detail = full | tree | image | summary. Use --out to save PNGs.
+Actions: ${actions.join(', ')}. Use step.target to scope actions.
+screenlab send '{"op":"state","refresh":true,"detail":"tree","screen":"ios"}'
+screenlab send '{"op":"refresh","target":"ios","detail":"image"}' --out frames
+screenlab send '{"op":"act","step":{"target":"ios","action":"tap","x":120,"y":210}}'
+screenlab send '{"op":"act","step":{"target":"ios","action":"type","value":"Ada"}}'
+screenlab send '{"op":"act","step":{"target":"ios","action":"swipe","x":180,"y":600,"endX":180,"endY":200,"ms":350}}'
+AXe uses points. Divide screenshot pixels by card.scale. See docs/AGENTS.md for action fields.`);
+  if (v.help && p[0] === 'dev')
+    return console.log(`screenlab dev [web|ios|android] [--port 4179] [--headless] [--max-steps 60]
+Run from the project root. Use --app ID for an installed app or --install PATH for a Simulator .app or APK.
+iOS: --scheme NAME, --preview (view only), --live-url http://127.0.0.1:5173 (temporary Capacitor build).
+screenlab stop [--port 4179] [--keep-device] closes the lab and shuts down a simulator it booted.`);
   if (v.help) {
     console.log(`screenlab [URL] [--port 4179] [--engine chromium|firefox|webkit]
+screenlab --version
+screenlab stop [--port 4179] [--keep-device]
 screenlab doctor [--json]
 screenlab agent claude|codex [--fix] [--port 4179]
 screenlab dev [web|ios|android] [--app ID] [--install PATH] [--preview] [--headless]
@@ -100,6 +135,7 @@ Add --native ios-axe:UDID:bundle.id (interactive), --native ios-preview:UDID:bun
         c.file = join(dir, c.id + '.png');
         await writeFile(c.file, Buffer.from(c.image, 'base64'), { mode: 0o600 });
       }
+      if (c.error || c.refreshError) console.error(c.id + ': ' + (c.refreshError || c.error));
       delete c.image;
     }
     const json = JSON.stringify(state, null, 2);
@@ -122,12 +158,28 @@ Add --native ios-axe:UDID:bundle.id (interactive), --native ios-preview:UDID:bun
     )
       process.exitCode = 2;
   }
-  if (p[0] === 'send') return report(await send(port, JSON.parse(p[1])));
+  if (p[0] === 'stop') {
+    await send(port, { op: 'stop', keepDevice: v['keep-device'] });
+    console.log('Screenlab stopped');
+    return;
+  }
+  if (p[0] === 'send') {
+    if (!p[1]) throw Error('Provide a JSON command. See screenlab send --help.');
+    const input = command.parse(JSON.parse(p[1]));
+    const start = performance.now();
+    const result = await send(port, input);
+    result.roundTripMs = Math.round(performance.now() - start);
+    return report(result);
+  }
+  v.maxSteps = Number(v['max-steps'] ?? 60);
+  if (!Number.isInteger(v.maxSteps) || v.maxSteps < 1 || v.maxSteps > 1000)
+    throw Error('Choose --max-steps from 1 to 1000');
   const batch = p[0] === 'run';
-  let dev;
+  let dev, nativePlatform, owned, opening, closing, handle;
   if (p[0] === 'dev') {
     const platform = p[1] || { Xcode: 'ios', Android: 'android' }[project().framework] || 'web';
     if (!['web', 'android', 'ios'].includes(platform)) throw Error('Choose web, android or ios');
+    if (v['live-url'] && platform !== 'ios') throw Error('Use dev ios for --live-url');
     if (platform === 'web') {
       dev = startWeb(project().web);
       const stop = () => {
@@ -145,22 +197,59 @@ Add --native ios-axe:UDID:bundle.id (interactive), --native ios-preview:UDID:bun
       process.off('SIGINT', stop);
       process.off('SIGTERM', stop);
     } else {
-      console.log('Preparing a dedicated ' + platform + ' device…');
-      v.native = [await nativeDev(platform, v)];
-      const framework = project().framework;
-      if (!v.install && !v.app && ['React Native', 'Expo'].includes(framework)) {
-        dev = startWeb(
-          ['npx', '--no-install', framework === 'Expo' ? 'expo' : 'react-native', 'start'],
-          true,
-        );
-        dev.url.catch((e) => console.error(e.message));
-      }
+      nativePlatform = platform;
       p.length = 1;
     }
     p[0] = 'ui';
   }
   const url = p[batch || p[0] === 'ui' ? 1 : 0];
-  const lab = new Lab(v);
+  const lab = new Lab({ ...v, progress: batch ? undefined : (msg) => console.error(msg) });
+  async function stop(keepDevice = false) {
+    if (closing) return closing;
+    closing = (async () => {
+      handle?.server.close();
+      dev?.stop();
+      await opening?.catch(() => {});
+      dev?.stop();
+      while (lab.busy || lab.refreshing) await new Promise((resolve) => setTimeout(resolve, 50));
+      try {
+        await lab.close();
+      } finally {
+        if (owned && !keepDevice) await runTool('xcrun', ['simctl', 'shutdown', owned]);
+      }
+    })();
+    return closing;
+  }
+  async function start() {
+    if (nativePlatform) {
+      lab.busy = true;
+      try {
+        const target = await nativeDev(nativePlatform, {
+          ...v,
+          progress: (m) => lab.setPhase(m),
+          onBoot: (id) => (owned = id),
+        });
+        if (closing) return;
+        const framework = project().framework;
+        if (!v.install && !v.app && ['React Native', 'Expo'].includes(framework)) {
+          dev = startWeb(
+            ['npx', '--no-install', framework === 'Expo' ? 'expo' : 'react-native', 'start'],
+            true,
+          );
+          dev.url.catch((e) => console.error(e.message));
+        }
+
+        lab.busy = false;
+        const device = new Native(target);
+        if (device.axe && (v['live-url'] || framework === 'Capacitor')) device.hybrid = true;
+        lab.native = [device];
+        return await lab.run({ op: 'open', flow });
+      } finally {
+        lab.busy = false;
+      }
+    }
+    return lab.run({ op: 'open', flow });
+  }
   const flow = v.journey ? JSON.parse(await readFile(v.journey, 'utf8')) : {};
   if (url) flow.url = url;
   try {
@@ -170,19 +259,27 @@ Add --native ios-axe:UDID:bundle.id (interactive), --native ios-preview:UDID:bun
       await lab.close();
       return;
     }
-    let handle;
+
     try {
-      handle = await serve(lab, port);
+      handle = await serve(lab, port, stop);
     } catch (e) {
       if (
         e.code === 'EADDRINUSE' &&
-        (url || v.native || v.journey) &&
+        (nativePlatform || url || v.native || v.journey) &&
         p[0] === 'ui' &&
         !process.argv.slice(2).some((a) => a.startsWith('--port'))
       ) {
-        handle = await serve(lab, 0);
+        handle = await serve(lab, 0, stop);
       } else {
-        if (e.code !== 'EADDRINUSE' || p[0] !== 'ui' || url || v.journey || v.native?.length) throw e;
+        if (
+          e.code !== 'EADDRINUSE' ||
+          p[0] !== 'ui' ||
+          nativePlatform ||
+          url ||
+          v.journey ||
+          v.native?.length
+        )
+          throw e;
         if ((await send(port, { op: 'poll' })).service !== 'screenlab') throw e;
         const existing = 'http://127.0.0.1:' + port;
         console.log('Screenlab  ' + existing);
@@ -195,28 +292,24 @@ Add --native ios-axe:UDID:bundle.id (interactive), --native ios-preview:UDID:bun
     const assigned = new URL(handle.url).port;
     if (assigned !== '4179')
       console.log('Use --port ' + assigned + ' with screenlab agent, view or send.');
-    async function stop() {
-      dev?.stop();
-      handle.server.close();
-      await lab.close();
-    }
-    process.once('SIGINT', stop);
-    process.once('SIGTERM', stop);
-    if (url || v.journey || v.native?.length) {
-      try {
-        await lab.run({ op: 'open', flow });
-      } catch (e) {
-        handle.server.close();
-        throw e;
-      }
+
+    const signal = () =>
+      stop().catch((e) => {
+        console.error(e.message);
+        process.exitCode = 1;
+      });
+    process.once('SIGINT', signal);
+    process.once('SIGTERM', signal);
+    if (nativePlatform || url || v.journey || v.native?.length) {
+      opening = start();
+      await opening;
     }
   } catch (e) {
-    dev?.stop();
-    await lab.close();
+    await stop();
     throw e;
   }
 }
 main().catch((e) => {
-  console.error(e.message);
+  console.error(explain(e).replace(/\s+/g, ' '));
   process.exitCode = 1;
 });

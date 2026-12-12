@@ -704,3 +704,81 @@ dialog:has(.setup) {
 #toolbar button {
   min-height: 40px;
 }
+
+.stage .touch {
+  touch-action: none;
+  user-select: none;
+}
+.recovery {
+  max-width: 42ch;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.recovery p {
+  color: var(--muted);
+  font-size: 14px;
+}
+.telemetry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 16px;
+  font-size: 13px;
+  color: var(--muted);
+  border-top: 1px solid var(--border);
+}
+.telemetry button,
+.recovery button {
+  color: var(--mint);
+  background: #142c2b;
+  border: 1px solid #305c55;
+}
+.deviceDesk .card {
+  flex: 1 1 100%;
+}
+.deviceDesk #tools {
+  grid-template-columns: minmax(0, 1fr);
+}
+.deviceDesk #tools article:has(#scan[hidden]) {
+  display: none;
+}
+.deviceDesk #action {
+  flex-wrap: wrap;
+}
+.deviceDesk #action input {
+  min-width: 0;
+  flex-basis: 100%;
+}
+.deviceDesk #action button {
+  width: 100%;
+}
+.deviceDesk #action select {
+  flex: 1;
+  min-width: 0;
+}
+.deviceDesk #guide {
+  line-height: 1.5;
+  margin-top: 0;
+}
+.deviceDesk #history {
+  max-height: 34vh;
+  overflow: auto;
+}
+@media (min-width: 850px) {
+  .deviceDesk {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(340px, 1fr);
+    gap: 20px;
+    align-items: start;
+  }
+  .deviceDesk .stage {
+    height: clamp(440px, calc(100vh - 402px), 1050px);
+  }
+}
+@media (max-width: 849px) {
+  .deviceDesk #guide {
+    margin-top: 14px;
+  }
+}

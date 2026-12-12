@@ -11,7 +11,7 @@ Screenlab shares the running app between a browser, a terminal and a coding agen
 
 The dashboard checks for updates after a delay of 2, 5 or 15 seconds plus capture and polling time. Captures are sequential. This is a sampled view, not a video stream. The visible dashboard requests refreshes, and pauses requests while hidden or inspecting a dialog. Focus narrows the next refresh to one target. Live mode starts off. Stop it when you are finished.
 
-A refresh never repeats your journey. If the app itself resets state during a build, navigate again. A refresh error retains the last image with a warning. A previously failed assertion still needs a replay.
+A refresh never repeats your journey. If the app itself resets state during a build, navigate again. A refresh error retains the last image with a warning. If the initial capture failed, **Retry capture** reads the current app without launching again. A previously failed assertion still needs a replay.
 
 ## From a coding agent or terminal
 
@@ -32,7 +32,9 @@ For iOS preview, use the current screenshot and interact in Simulator. For inter
 
 ## Stream one screen
 
-Select **Focus → Stream**. Chromium pushes screencast frames. AXe provides an iOS JPEG feed. Android requests successive PNG frames over ADB, so its update rate depends on the device and transfer time. Firefox, WebKit and simctl preview use periodic Live view. Streaming pauses periodic checks. **Stop stream** takes a fresh capture for inspection. Hiding the tab ends the stream. Only the latest focused stream is active in a workspace.
+Choose **Stream iOS** directly from an interactive simulator card or select **Focus → Stream**. The counter estimates frames received by the browser. On iOS the bridge requests half-size JPEG frames at up to 8 fps. Tap, swipe and type during streaming skip the accessibility tree. Use **Stop stream** for a full-resolution PNG and current labels.
+
+Chromium pushes screencast frames. Android requests successive PNG frames over ADB, so its update rate depends on the device and transfer time. Firefox, WebKit and simctl preview use periodic Live view. Streaming pauses periodic checks. **Stop stream** takes a fresh capture for inspection. Hiding the tab ends the stream. Only the latest focused stream is active in a workspace.
 
 ## Conditions and saved versions
 

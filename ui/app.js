@@ -33,7 +33,15 @@ function error(e) {
 }
 async function run(input) {
   if (pending) return;
-  if (feed && input.op !== 'state') stopStream();
+  if (feed && !['state', 'act'].includes(input.op)) stopStream();
+  if (
+    feed &&
+    input.op === 'act' &&
+    input.step.target === 'ios' &&
+    videoId === 'ios' &&
+    ['tap', 'swipe', 'type', 'key', 'scroll'].includes(input.step.action)
+  )
+    input.detail = 'image';
   pending = true;
   if (input.op !== 'state')
     showBusy(
@@ -161,22 +169,60 @@ function card(c) {
     const img = picture(c);
     if (!c.error && !c.preview) {
       img.className = 'interactive';
-      img.title = 'Click to tap this screen';
-      img.onclick = (e) => {
-        const r = img.getBoundingClientRect();
-        run({
-          op: 'act',
-          step: {
-            action: 'tap',
-            target: c.id,
-            x: Math.floor(((e.clientX - r.left) * c.width) / r.width),
-            y: Math.floor(((e.clientY - r.top) * c.height) / r.height),
-          },
-        });
-      };
+      img.title = c.axe || c.emulator ? 'Click to tap · drag to swipe' : 'Click to tap this screen';
+      if (c.axe || c.emulator) {
+        img.draggable = false;
+        img.classList.add('touch');
+        let down;
+        const point = (e) => {
+          const r = img.getBoundingClientRect();
+          return [
+            Math.max(0, Math.min(c.width - 1, Math.floor(((e.clientX - r.left) * c.width) / r.width))),
+            Math.max(0, Math.min(c.height - 1, Math.floor(((e.clientY - r.top) * c.height) / r.height))),
+          ];
+        };
+        img.onpointerdown = (e) => {
+          if (e.button !== 0 || !e.isPrimary) return;
+          img.setPointerCapture(e.pointerId);
+          down = point(e);
+        };
+        img.onpointercancel = () => {
+          down = null;
+        };
+        img.onpointerup = (e) => {
+          if (!down || !e.isPrimary) return;
+          const [x, y] = down,
+            [endX, endY] = point(e);
+          down = null;
+          const motion =
+            Math.hypot(endX - x, endY - y) > 10 ? { action: 'swipe', endX, endY } : { action: 'tap' };
+          run({ op: 'act', step: { target: c.id, x, y, ...motion } });
+        };
+      } else
+        img.onclick = (e) => {
+          const r = img.getBoundingClientRect();
+          run({
+            op: 'act',
+            step: {
+              action: 'tap',
+              target: c.id,
+              x: Math.floor(((e.clientX - r.left) * c.width) / r.width),
+              y: Math.floor(((e.clientY - r.top) * c.height) / r.height),
+            },
+          });
+        };
     }
     frame.append(img);
-  } else frame.append(el('p', 'Capture unavailable'));
+  } else {
+    const recovery = el('div', null, 'recovery');
+    recovery.append(
+      el('strong', c.captureFailed ? 'Waiting for a frame' : 'Could not open screen'),
+      el('p', c.refreshError || c.error || 'Capture unavailable'),
+    );
+    if (c.captureFailed)
+      recovery.append(button('Retry capture', () => run({ op: 'refresh', target: c.id })));
+    frame.append(recovery);
+  }
   const bar = el('div', null, 'bar');
   bar.append(
     el('span', c.width ? c.width + ' × ' + c.height : 'No image', 'dims'),
@@ -191,8 +237,29 @@ function card(c) {
   );
   box.append(head);
   if (native) box.append(el('small', native.app, 'appname'));
+  if (c.axe && c.image && c.timings) {
+    const strip = el('div', null, 'telemetry');
+    strip.append(
+      el('span', c.scale + '× · ' + c.timings.totalMs + ' ms capture'),
+      el('span', 'Tap or drag to swipe'),
+    );
+    if (!focusId)
+      strip.append(
+        button('▶ Stream iOS', () => {
+          focusId = c.id;
+          updateWall();
+          $('target').value = c.id;
+          $('video').click();
+        }),
+      );
+    box.append(strip);
+  }
   box.append(frame, bar);
-  if (c.refreshError) box.append(el('p', 'Refresh failed · showing last capture', 'warn appname'));
+  if (c.warning) box.append(el('p', c.warning, 'appname warn'));
+  if (c.refreshError && c.image)
+    box.append(button('Retry capture', () => run({ op: 'refresh', target: c.id })));
+  if (c.refreshError && c.image)
+    box.append(el('p', 'Refresh failed · showing last capture', 'warn appname'));
   if (c.metrics?.controls?.length)
     box.append(el('small', c.metrics.controls.length + ' controls to review · Inspect', 'appname'));
   return box;
@@ -227,7 +294,10 @@ $('video').onclick = async () => {
     });
     if (!response.ok) throw Error('No stream');
     const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
-    let buffer = '';
+    let buffer = '',
+      frames = 0,
+      since = performance.now(),
+      rate = '';
     while (feed === token) {
       const { value, done } = await reader.read();
       if (done || feed !== token) break;
@@ -240,7 +310,15 @@ $('video').onclick = async () => {
       if (img)
         img.src =
           (image.startsWith('iVBOR') ? 'data:image/png;base64,' : 'data:image/jpeg;base64,') + image;
-      $('videoStatus').textContent = 'Streaming ' + focusId + ' · Stop to refresh inspection data';
+      frames++;
+      const now = performance.now();
+      if (now - since >= 1000) {
+        rate = ' · ' + ((frames * 1000) / (now - since)).toFixed(1) + ' fps';
+        frames = 0;
+        since = now;
+      }
+      $('videoStatus').textContent =
+        'Streaming ' + focusId + rate + ' · Stop to refresh inspection data';
     }
   } catch {
   } finally {
@@ -262,6 +340,9 @@ function updateWall() {
     );
 
   const cards = state.cards.filter((c) => !focusId || focusId === c.id);
+  const single = cards.length === 1 && state.native.some((n) => n.id === cards[0].id);
+  $('desk').classList.toggle('deviceDesk', single);
+  $('count').textContent = state.cards.length + (state.cards.length === 1 ? ' screen' : ' screens');
   $('wall').classList.toggle('focused', !!focusId);
   $('wall').replaceChildren(...cards.map(card));
   $('guide').textContent = focusId
@@ -269,9 +350,16 @@ function updateWall() {
     : 'Tap an interactive screenshot or run a step across interactive screens.';
   const readOnly = cards.length && cards.every((c) => c.preview);
   $('action').hidden = !state.flow || !!readOnly;
+  if (single && !readOnly)
+    $('guide').textContent =
+      cards[0].axe || cards[0].emulator
+        ? 'Tap the image or drag to swipe. Choose Type at cursor after tapping a field.'
+        : 'Tap the image or run a step below.';
   if (readOnly)
     $('guide').textContent = 'View only · Interact in Simulator and enable Live view to follow changes.';
-  if (state.cards.some((c) => c.error))
+  if (state.cards.some((c) => c.captureFailed))
+    $('guide').textContent = 'Retry capture to keep your journey and current app state.';
+  else if (state.cards.some((c) => c.error))
     $('guide').textContent =
       'A step failed. Check Journey below for details, then replay or remove the last step.';
 }
@@ -289,15 +377,19 @@ function render(data) {
   ].join(' / ');
   $('status').textContent = data.busy ? 'Running…' : 'Local';
   if (document.activeElement !== $('url')) $('url').value = data.flow?.url || '';
+  const nativeOnly = data.native.length > 0 && !data.flow?.url;
+  $('addWeb').hidden = !nativeOnly;
+  $('webLabel').hidden = nativeOnly;
+  $('open').hidden = nativeOnly && $('addWeb').getAttribute('aria-expanded') !== 'true';
   $('webLabel').textContent = data.flow?.screens.length
     ? 'Web · ' + data.flow.screens.length + ' viewports'
     : 'Web';
   $('devices').textContent = data.native.length
     ? 'Manage native apps (' + data.native.length + ')'
     : 'iOS Simulator · Android Emulator ＋';
-  $('count').textContent = data.cards.length + ' screens';
+
   if (!data.cards.some((c) => c.id === focusId)) focusId = null;
-  $('welcome').hidden = !!data.cards.length;
+  $('welcome').hidden = !!data.cards.length || data.busy;
   for (const id of ['toolbar', 'guide', 'tools']) $(id).hidden = !data.cards.length;
   updateWall();
   $('pin').textContent = baseline ? 'Clear baseline' : 'Pin baseline';
@@ -382,6 +474,12 @@ function render(data) {
       $('result').append(el('p', 'Check min-width and wrapping on ' + suspects.join(', ')));
   }
 }
+$('addWeb').onclick = () => {
+  $('open').hidden = !$('open').hidden;
+  $('addWeb').setAttribute('aria-expanded', String(!$('open').hidden));
+  $('addWeb').textContent = $('open').hidden ? 'Add website' : 'Hide website';
+  if (!$('open').hidden) $('url').focus();
+};
 $('open').onsubmit = (e) => {
   e.preventDefault();
   const value = $('url').value.trim();
@@ -432,12 +530,18 @@ $('sizes').onclick = () => {
 $('actionType').onchange = () => {
   const a = $('actionType').value;
   $('text').hidden = !['fill', 'click', 'expect'].includes(a);
-  $('value').hidden = !['key', 'fill'].includes(a);
+  $('value').hidden = !['key', 'fill', 'type'].includes(a);
   $('direction').hidden = a !== 'scroll';
 };
 $('action').onsubmit = (e) => {
   e.preventDefault();
   const step = { action: $('actionType').value, target: $('target').value || undefined };
+  if (['type', 'home', 'back'].includes(step.action) && !step.target) {
+    const choices = state.cards.filter((c) => !c.preview);
+    if (choices.length !== 1) return error(Error('Select one target for this action.'));
+    step.target = choices[0].id;
+  }
+  if (step.action === 'inspect') return run({ op: 'refresh', target: step.target });
   if (!$('text').hidden) step.text = $('text').value;
   if (!$('value').hidden) step.value = $('value').value;
   if (!$('direction').hidden) step.value = $('direction').value;
@@ -540,7 +644,8 @@ async function poll() {
       if ($('activity'))
         $('activity').textContent = 'Last MCP request: ' + r.lastTool.op + ' at ' + time;
     }
-    showBusy(r.busy ? 'Working on the next capture…' : null);
+    if (!state?.cards.length) $('welcome').hidden = !!r.busy;
+    showBusy(r.busy ? r.phase || 'Working on the next capture…' : null);
     if (r.busy) $('status').textContent = 'Running…';
     else if (state?.revision !== r.revision || $('status').textContent === 'Disconnected')
       await run({ op: 'state' });

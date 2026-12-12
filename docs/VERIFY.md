@@ -14,6 +14,27 @@ Screenlab connects a running project to a browser, a terminal and an MCP client.
 
 These runs exercise separate environments. They do not establish simultaneous native operation, physical device support, arbitrary app compatibility or complete accessibility coverage. Native integration is experimental. Re-run the [native checks](../.github/workflows/platforms.yml) on disposable English-language devices only.
 
+## Hybrid apps
+
+On an [Android 14 emulator](https://github.com/Abelo9996/screenlab/actions/runs/48946329548/job/150542924961), Screenlab built the Capacitor debug APK, installed it and read the WebView, Name field and Join button in the agent-device snapshot. This check covers label visibility only.
+
+On the [iOS Simulator](https://github.com/Abelo9996/screenlab/actions/runs/48947640834/job/150547139153), Screenlab built and installed a Capacitor app, loaded the local form, tapped the field, typed Ada, verified the field value, tapped Join, verified Welcome and swiped. The same sequence passed replay. The server exited cleanly and the simulator reached Shutdown.
+
+**Open failure** — The separate label-driven click on Join was refused as covered by AXe. The hybrid job remains red. Check the latest screenshot and dismiss anything obscuring the button before deciding whether to tap. Screenlab does not substitute a coordinate tap for a refused label action. One earlier run also observed a type command that completed without updating the field. [Check values before submitting](AGENTS.md#drive-a-running-lab-from-the-shell).
+
+## iOS capture latency
+
+Warm refresh times in milliseconds on disposable hosted macOS runners. Each row is a single-machine observation. The [check](../checks/hybrid.mjs) measures the loopback request and response, excluding CLI startup and file export. These are measurements during development, with different revisions and runner loads.
+
+| Job | Image 1 | Image 2 | Image 3 | With tree |
+|---|---:|---:|---:|---:|
+| [First launch](https://github.com/Abelo9996/screenlab/actions/runs/48944545443/job/150537192126) | 647 | 501 | 749 | 2655 |
+| [Replay](https://github.com/Abelo9996/screenlab/actions/runs/48945539186/job/150540366039) | 764 | 688 | 2178 | 7370 |
+| [Missing input](https://github.com/Abelo9996/screenlab/actions/runs/48946770916/job/150544345695) | 3305 | 503 | 1352 | 2616 |
+| [Verified shutdown](https://github.com/Abelo9996/screenlab/actions/runs/48947640834/job/150547139153) | 2276 | 1227 | 911 | 4543 |
+
+Seven of twelve image-only refreshes finished under one second. The median was 838 ms. Cold capture alone took 87 seconds on the first runner. Use **Stream iOS** to follow visual changes between actions and request a full refresh for current labels.
+
 ## A CSS change without losing the current screen
 
 On December 12, 2026 we launched the vanilla template from create-vite 9.4.0 with `screenlab dev web`. With Vite 8.4.2 running, we clicked `#counter` once across the default web screens and changed the button CSS in src/style.css. After refresh, every PNG changed and each accessibility tree still reported “Count is 1”. Action history stayed at open and click. We pinned that state and changed the button again for the [dashboard comparison](comparison.png).

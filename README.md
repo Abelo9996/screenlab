@@ -64,6 +64,10 @@ Run `npm run view` in another terminal while the workspace is open. Press a numb
 [Embed Screenlab in a CLI](docs/TERMINAL.md)
 </details>
 
+### Capacitor and iOS
+
+Run `screenlab dev ios --live-url http://127.0.0.1:5173` from a synced Capacitor project with your dev server running. Choose **Stream iOS** to watch it, drag to swipe, or tap a field and choose **Type at cursor**. Use `screenlab send --help` to drive the same session from a terminal. [Capacitor setup](docs/START.md#capacitor) · [CLI examples](docs/AGENTS.md#drive-a-running-lab-from-the-shell)
+
 ## Give an agent the same view
 
 Run `screenlab agent codex` or `screenlab agent claude` from your app folder with the workspace open. Add `--fix` to request a source edit and a second visual check. Your CLI handles permissions and billing. [What the agent receives](docs/START.md#work-alongside-an-agent)
