@@ -19,6 +19,12 @@ From this private checkout, use Node 22.12+ and Chrome, Edge or Playwright Chrom
 3. **Scan widths** on your own development site. When overflow appears or disappears between samples, Screenlab narrows the transition to adjacent pixels.
 4. Edit your source, then **Replay**. The lab starts fresh web contexts, repeats the journey and checks the sampled widths again. Export the journey to run it later.
 
+## Keep the preview in your terminal
+
+Run `npm run view` in another terminal while the workspace is open. Press a number to focus one screen, **0** for all screens or **q** to leave. You can also embed a panel in your own Node CLI or run just the browser UI.
+
+[Watch the browser and terminal together](docs/terminal.gif) · [Embed Screenlab in a CLI](docs/TERMINAL.md)
+
 ## Give an agent the same view
 
 Keep the workspace running. Start `node bin/screenlab.js mcp` as a stdio MCP server from this directory. The dashboard follows actions from the agent. [Tool inputs and connection guide](docs/AGENTS.md)

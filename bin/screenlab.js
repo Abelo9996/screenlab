@@ -9,6 +9,9 @@ async function main() {
   const { values: v, positionals: p } = parseArgs({
     allowPositionals: true,
     options: {
+      watch: { type: 'boolean' },
+      target: { type: 'string' },
+      color: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
       port: { type: 'string', default: '4179' },
       engine: { type: 'string', default: 'chromium' },
@@ -22,12 +25,21 @@ async function main() {
     console.log(`screenlab [URL] [--port 4179] [--engine chromium|firefox|webkit]
 screenlab run [URL] [--journey file.json] [--out directory] [--strict]
 screenlab send '{"op":"state"}' [--out directory]
+screenlab view [--watch] [--target phone] [--color] [--port 4179]
+screenlab ui [URL]
 screenlab mcp [--port 4179]
 Add --native ios:UDID:bundle.id or --native android:SERIAL:package.name to serve or run.`);
     return;
   }
   const port = Number(v.port);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('Invalid port');
+  if (p[0] === 'view')
+    return (await import('../lib/terminal.js')).view({
+      port,
+      target: v.target,
+      watch: v.watch,
+      color: v.color ?? (!!process.stdout.isTTY && !('NO_COLOR' in process.env)),
+    });
   if (p[0] === 'mcp') return (await import('../lib/mcp.js')).connect(port);
   async function report(state) {
     const dir = v.out;
@@ -58,7 +70,7 @@ Add --native ios:UDID:bundle.id or --native android:SERIAL:package.name to serve
   }
   if (p[0] === 'send') return report(await send(port, JSON.parse(p[1])));
   const batch = p[0] === 'run';
-  const url = p[batch ? 1 : 0];
+  const url = p[batch || p[0] === 'ui' ? 1 : 0];
   const lab = new Lab(v);
   const flow = v.journey ? JSON.parse(await readFile(v.journey, 'utf8')) : {};
   if (url) flow.url = url;
