@@ -299,7 +299,10 @@ function card(c) {
       frame.append(dot);
     }
   }
-  if (c.error || c.captureFailed || (c.refreshError && c.image)) {
+  // One missed live refresh is normal on a busy emulator: keep the last picture and only speak up if it persists.
+  stale[c.id] = c.refreshError && c.image ? (stale[c.id] || 0) + (state.revision !== staleSeen[c.id] ? 1 : 0) : 0;
+  staleSeen[c.id] = state.revision;
+  if (c.error || c.captureFailed || (c.refreshError && c.image && stale[c.id] >= 4)) {
     const f = failure(c);
     const problem = el('div', null, 'problem' + (c.image ? '' : ' recovery'));
     const sentence = c.captureFailed
@@ -354,7 +357,6 @@ function card(c) {
     }),
   );
   box.append(head, frame, bar);
-  if (c.warning) box.append(el('p', c.warning, 'hint warn'));
   const count =
     (c.metrics?.controls?.length ?? 0) +
     (c.targetHints?.length ?? 0) +
@@ -362,7 +364,9 @@ function card(c) {
   if (count) box.append(el('p', count + ' layout hints. Open Inspect to review them.', 'hint'));
   return box;
 }
-const markedRevision = {};
+const markedRevision = {},
+  stale = {},
+  staleSeen = {};
 const hiddenIds = new Set();
 let feed, videoId;
 function stopStream(message = '') {
