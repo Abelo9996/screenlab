@@ -79,9 +79,12 @@
                 <option value="codex">Codex</option>
                 <option value="custom">Other CLI</option>
               </select>
+              <select id="model" aria-label="Model"></select>
+              <select id="effort" aria-label="Effort"></select>
               <input id="command" hidden placeholder="gemini -p {prompt}" aria-label="CLI command with {prompt}" />
               <button class="primary">Start building</button>
             </div>
+            <input id="folder" placeholder="Optional: work in an existing folder, e.g. ~/Downloads/my-app" aria-label="Existing project folder" />
             <p class="fine" id="projectNote"></p>
           </form>
           <section id="projects" hidden>
@@ -98,6 +101,10 @@
         <button type="button" id="tabJourney" aria-pressed="true">Journey</button>
       </nav>
       <section id="chatPane" hidden>
+        <div class="line" id="chatBar" hidden>
+          <select id="chatModel" aria-label="Model"></select>
+          <select id="chatEffort" aria-label="Effort"></select>
+        </div>
         <p class="fine" id="chatHead">No chat yet. Describe an app on the home screen (clear the URL and press Open) to start one.</p>
         <div id="messages" aria-live="polite"></div>
         <div id="asks"></div>

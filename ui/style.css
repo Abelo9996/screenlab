@@ -912,3 +912,69 @@ button.link {
   padding: 1px 5px;
   border-radius: 5px;
 }
+
+/* Chat reads like a terminal session */
+#chatPane #messages {
+  font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: #07090b;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  gap: 6px;
+}
+#chatPane .msg.user {
+  align-self: stretch;
+  max-width: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--accent);
+}
+#chatPane .msg.user::before {
+  content: '› ';
+}
+#chatPane .msg.tool::before,
+#chatPane details.msg.tool > summary::before {
+  content: '● ';
+  color: var(--muted);
+}
+#chatPane details.msg.tool > summary {
+  list-style: none;
+  cursor: pointer;
+}
+#chatPane details.msg.tool > summary::-webkit-details-marker {
+  display: none;
+}
+#chatPane details.msg.tool[open] > summary {
+  color: var(--text);
+}
+#chatPane details.msg pre {
+  margin: 6px 0 2px 14px;
+  max-height: 260px;
+  font-size: 12px;
+}
+#chatPane .msg.failed::before,
+#chatPane details.msg.failed > summary::before {
+  color: var(--bad);
+}
+.msg.draft::after {
+  content: '▋';
+  color: var(--accent);
+  animation: blink 1s steps(1) infinite;
+}
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+#chatBar select,
+#start select {
+  min-height: 34px;
+  font-size: 13px;
+}
+#sayText {
+  font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+#folder {
+  width: 100%;
+}

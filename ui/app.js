@@ -558,7 +558,7 @@ function render(data) {
   if (document.activeElement !== $('url')) $('url').value = data.flow?.url || '';
   $('devices').textContent = data.native.length ? 'Devices (' + data.native.length + ')' : 'Add device';
   if (!data.cards.some((c) => c.id === focusId)) focusId = null;
-  $('welcome').hidden = !!data.cards.length || data.busy;
+  $('welcome').hidden = !!data.cards.length || data.busy || !!chat;
   $('toolbar').hidden = !data.cards.length;
   $('rail').hidden = !data.cards.length && !chat;
   if (chat && !data.cards.length) $('welcome').hidden = true;
@@ -1275,6 +1275,7 @@ $('devices').onclick = async () => {
 
 // Chat with a coding agent, and choose which screens to show and how large.
 let chat = null,
+  modelList,
   shownChat,
   chatRevision = -1;
 function showList() {
@@ -1327,6 +1328,11 @@ async function loadChat() {
   try {
     const r = await chatApi({ op: 'chats', id: chat?.id });
     projects(r.projects);
+    if (r.models && !modelList) {
+      modelList = r.models;
+      pickers($('model'), $('effort'), $('client').value);
+      renderChat();
+    }
   } catch {}
 }
 function projects(rows = []) {
@@ -1342,6 +1348,17 @@ function projects(rows = []) {
     ),
   );
 }
+// Fill a model picker and the effort levels that model supports.
+function pickers(modelBox, effortBox, client, model, effort) {
+  const list = modelList?.[client] || [];
+  modelBox.replaceChildren(...list.map((m) => new Option(m.name, m.id)));
+  if (model !== undefined && list.some((m) => m.id === model)) modelBox.value = model;
+  const chosen = list.find((m) => m.id === modelBox.value);
+  effortBox.replaceChildren(new Option('Default effort', ''), ...(chosen?.efforts || []).map((e) => new Option('Effort: ' + e, e)));
+  if (effort) effortBox.value = effort;
+  modelBox.hidden = list.length < 2;
+  effortBox.hidden = !chosen?.efforts?.length;
+}
 function renderChat() {
   const has = !!chat;
   if (state) $('rail').hidden = !state.cards.length && !has;
@@ -1355,13 +1372,23 @@ function renderChat() {
     tab('chat');
   }
   const names = { claude: 'Claude Code', codex: 'Codex', custom: 'Custom CLI' };
+  $('chatBar').hidden = false;
+  if (document.activeElement !== $('chatModel') && document.activeElement !== $('chatEffort'))
+    pickers($('chatModel'), $('chatEffort'), chat.client, chat.model, chat.effort);
   $('chatHead').textContent =
     names[chat.client] + ' · ' + chat.name + ' · ' + (chat.status === 'working' ? 'working' : 'waiting for you');
   const box = $('messages');
   const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
   box.replaceChildren(
-    ...chat.messages.map((m) => {
-      const div = el('div', null, 'msg ' + m.role + (m.failed ? ' failed' : ''));
+    ...chat.messages.filter((m) => m.text.trim() || m.output).map((m) => {
+      const div = el(m.output ? 'details' : 'div', null, 'msg ' + m.role + (m.failed ? ' failed' : ''));
+      if (m.output) {
+        const head = el('summary', m.text);
+        div.append(head, el('pre', m.output));
+        div.open = openOutputs.has(m.time + m.text);
+        div.ontoggle = () => (div.open ? openOutputs.add(m.time + m.text) : openOutputs.delete(m.time + m.text));
+        return div;
+      }
       // Light markdown: **bold** and `code`, built as nodes so agent text is never parsed as HTML.
       for (const part of m.text.split(/(\*\*[^*]+\*\*|`[^`]+`)/))
         if (/^\*\*.+\*\*$/.test(part)) div.append(el('strong', part.slice(2, -2)));
@@ -1370,7 +1397,8 @@ function renderChat() {
       return div;
     }),
   );
-  if (chat.status === 'working') box.append(el('div', 'Working…', 'msg tool pending'));
+  if (chat.draft) box.append(el('div', chat.draft, 'msg agent draft'));
+  else if (chat.status === 'working') box.append(el('div', 'Working…', 'msg tool pending'));
   if (atEnd) box.scrollTop = box.scrollHeight;
   $('asks').replaceChildren(
     ...chat.asks.map((a) => {
@@ -1391,9 +1419,19 @@ function renderChat() {
   $('stopChat').disabled = chat.status !== 'working';
   if (state?.cards.length) fit();
 }
+const openOutputs = new Set();
 $('client').onchange = () => {
   $('command').hidden = $('client').value !== 'custom';
+  pickers($('model'), $('effort'), $('client').value);
 };
+$('model').onchange = () => pickers($('model'), $('effort'), $('client').value, $('model').value);
+const setting = () =>
+  chat && chatApi({ op: 'chat.settings', id: chat.id, model: $('chatModel').value, effort: $('chatEffort').value }).catch(error);
+$('chatModel').onchange = () => {
+  pickers($('chatModel'), $('chatEffort'), chat.client, $('chatModel').value);
+  setting();
+};
+$('chatEffort').onchange = setting;
 $('start').onsubmit = async (e) => {
   e.preventDefault();
   const platforms = [...document.querySelectorAll('input[name=platform]:checked')].map((b) => b.value);
@@ -1407,6 +1445,9 @@ $('start').onsubmit = async (e) => {
       idea: $('idea').value,
       platforms,
       root: $('start').dataset.root || undefined,
+      folder: $('folder').value || undefined,
+      model: $('model').hidden ? undefined : $('model').value,
+      effort: $('effort').value || undefined,
     });
     $('idea').value = '';
   } catch (err) {
