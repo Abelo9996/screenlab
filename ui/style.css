@@ -978,3 +978,31 @@ button.link {
 #folder {
   width: 100%;
 }
+
+.warmup {
+  max-width: 640px;
+  margin: 8vh auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.warmup h2 {
+  font-size: 24px;
+}
+.warmup p {
+  color: var(--muted);
+}
+.warmup ol {
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--muted);
+}
+.warmup li:last-child {
+  color: var(--text);
+}
+.warmup button {
+  align-self: flex-start;
+}

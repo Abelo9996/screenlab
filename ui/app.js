@@ -1365,7 +1365,24 @@ function renderChat() {
   if (!has) return;
   if (state && !state.cards.length) {
     $('welcome').hidden = true;
-    $('wall').replaceChildren(el('p', 'Screens appear here as soon as the agent starts the app.', 'hint'));
+    // Until the agent opens screens, the stage shows what it is doing and what comes next.
+    const steps = chat.messages.filter((m) => m.role === 'tool' && m.text.trim());
+    const card = el('div', null, 'warmup');
+    const names = { claude: 'Claude Code', codex: 'Codex', custom: 'The agent' };
+    card.append(
+      el('h2', chat.status === 'working' ? names[chat.client] + ' is getting your app ready' : 'Waiting for your next message'),
+      el('p', steps.length + ' steps so far. Screens for ' + chat.platforms.join(', ') + ' open here as soon as it starts the app with Screenlab.'),
+    );
+    const list = el('ol');
+    for (const m of steps.slice(-6)) list.append(el('li', m.text.replace(/^Ran \/bin\/zsh -lc /, 'Ran ').slice(0, 140)));
+    card.append(list);
+    if (chat.status !== 'working' || steps.length > 8)
+      card.append(
+        button('Ask it to open the screens now', () =>
+          chatApi({ op: 'chat.send', id: chat.id, text: 'Open the screens now: start the app and call screenlab_preview with ' + JSON.stringify(chat.platforms) + ', then keep testing on them.' }).catch(error),
+        ),
+      );
+    $('wall').replaceChildren(card);
   }
   if (shownChat !== chat.id) {
     shownChat = chat.id;
