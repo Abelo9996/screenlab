@@ -4,14 +4,14 @@ Screenlab shares the running app between a browser, a terminal and a coding agen
 
 ## From a browser
 
-1. Start `npm run ui`. Open the URL or select a running device and installed app. Choose **Live view**.
-2. Navigate once to the problem. Click **Pin baseline** before editing the code.
-3. Edit the source yourself or ask a connected agent to change it. Let the build system deliver the update. Use **Compare** on a card to see the baseline and current screen together.
+1. Start `npm run ui`. Open the URL or select a running device and installed app.
+2. Navigate once to the problem. Choose **Tools → Compare → Use the screens now as before** before editing the code.
+3. Edit the source yourself or ask a connected agent to change it. Let the build system deliver the update. **Compare** then shows before and after side by side.
 4. Recheck layout and interaction. Replay only when repeating the recorded side effects is safe.
 
 Screens update as they change. See How live video works below.
 
-A refresh never repeats your journey. If the app itself resets state during a build, navigate again. A refresh error retains the last image with a warning. If the initial capture failed, **Retry capture** reads the current app without launching again. A previously failed assertion still needs a replay.
+A refresh never repeats your journey. If the app itself resets state during a build, navigate again. A refresh error retains the last image with a warning. If the initial capture failed, **Try again** reads the current app without launching again. A previously failed assertion still needs a replay.
 
 ## From a coding agent or terminal
 

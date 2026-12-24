@@ -78,7 +78,7 @@ For an app already installed on the dedicated device use `--app org.example.app`
 
 ## Work alongside an agent
 
-Open a screen, click **Pin baseline** and turn on **Live view**. From another terminal in your project run one command.
+Open a screen. From another terminal in your project run one command.
 
 ```sh
 screenlab agent codex

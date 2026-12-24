@@ -23,14 +23,14 @@ Use `screenlab dev ios` or `screenlab dev android` for native projects. Screenla
 
 ## Watch a change from code to screen
 
-1. **Connect your work.** Paste your dev server URL or open the native device picker. Your existing tools build and hot-reload the app.
-2. **Turn on Live view.** Keep the current screen open as you or your agent edits code. Pin a baseline to compare an edit. Focus one device to follow only that screen.
-3. **Give the agent a task.** Choose **Connect agent**, then **Agent task**. Copy a **Review only** or **Fix and verify** prompt for your current screens. Screenlab provides screenshots, accessibility trees and interactions. The coding agent makes the source changes.
+1. **Start a chat.** Run `screenlab ui`, say what to build, fix, test or review, and pick a project and an agent (Claude Code, Codex or another CLI). You can also paste the address of an app that is already running.
+2. **Watch it happen.** Web, iOS and Android screens are live next to the chat, with each tap and typed field marked as the agent makes it. Pan, zoom or click a title to focus one screen.
+3. **Keep several going.** Each project keeps its own chats and screens. Chats are saved and can be continued later. To use an agent from your own terminal, choose **Connect agent**.
 4. **Verify the fix.** Compare the updated screens and replay the original journey, including previously sampled widths.
 
 > Open the navigation on each connected target. Check for clipped controls and hard-to-tap buttons. Scan the web page from 320 to 600 pixels. Show me the worst case, make the smallest source edit that fixes it, then refresh the screens and verify the same path.
 
-**Focus → Stream** follows one screen. **Conditions** lets you stress a layout. Save versions in **Timeline**. Live view takes new captures at a selected interval. It does not repeat actions or reload a page. Use your existing dev server, rebuild or reload tools to deliver the code changes. [How live updates work](docs/LIVE.md)
+**Tools** has recorded steps, width checks, before and after, and saved pictures. Watching does not repeat actions or reload a page. Use your existing dev server, rebuild or reload tools to deliver the code changes. [How live updates work](docs/LIVE.md)
 
 ## Choose your targets
 
