@@ -87,7 +87,7 @@ screenlab agent claude --fix
 
 These start your installed CLI with temporary MCP settings and a prompt. No stored client configuration changes. Without `--fix` the prompt requests a review. With it, the prompt asks the agent to make a focused change and verify it. The prompts are instructions, not enforced permissions. Review tool requests and edits. Client credentials and usage costs are yours. Connected agents can receive screenshots, logs, inputs and app text. Close unrelated screens first. The CLI uses port 4179 by default. If your workspace printed another port, add `--port NUMBER`.
 
-**Focus → Stream** shows one active feed. **Stop stream** refreshes the screenshot and tree. **Conditions** records a targeted change for replay. **Timeline** lets you save and compare versions. [Details and privacy](LIVE.md)
+Screens are live as soon as they open. Click a title to focus one screen, then use **Appearance** for themes and rotation. **Tools** has steps, width checks, before and after, and saved pictures. [Details and privacy](LIVE.md)
 
 ## Troubleshooting
 

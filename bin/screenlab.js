@@ -307,6 +307,7 @@ Add --native ios-axe:UDID:bundle.id (interactive), --native ios-preview:UDID:bun
       dev?.stop();
       await opening?.catch(() => {});
       dev?.stop();
+      await handle?.end();
       while (lab.busy || lab.refreshing) await new Promise((resolve) => setTimeout(resolve, 50));
       try {
         await lab.close();

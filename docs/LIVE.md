@@ -9,7 +9,7 @@ Screenlab shares the running app between a browser, a terminal and a coding agen
 3. Edit the source yourself or ask a connected agent to change it. Let the build system deliver the update. Use **Compare** on a card to see the baseline and current screen together.
 4. Recheck layout and interaction. Replay only when repeating the recorded side effects is safe.
 
-The dashboard checks for updates after a delay of 2, 5 or 15 seconds plus capture and polling time. Captures are sequential. This is a sampled view, not a video stream. The visible dashboard requests refreshes, and pauses requests while hidden or inspecting a dialog. Focus narrows the next refresh to one target. Live mode starts off. Stop it when you are finished.
+Screens update as they change. See How live video works below.
 
 A refresh never repeats your journey. If the app itself resets state during a build, navigate again. A refresh error retains the last image with a warning. If the initial capture failed, **Retry capture** reads the current app without launching again. A previously failed assertion still needs a replay.
 
@@ -32,14 +32,27 @@ Native trees include frames where the bridge supplies them. Native `targetHints`
 
 For iOS preview, use the current screenshot and interact in Simulator. For interactive native targets, use screenshots and the interactive tree to inspect the app at the actual device size. A web resize cannot reproduce OS keyboards, permissions or system bars. Use dedicated test accounts. A connected agent can receive visible content and perform real actions.
 
-## Stream one screen
+## How live video works
 
-Choose **Stream iOS** directly from an interactive simulator card or select **Focus → Stream**. The counter estimates frames received by the browser. On iOS the bridge requests half-size JPEG frames at up to 8 fps. Tap, swipe and type during streaming skip the accessibility tree. Use **Stop stream** for a full-resolution PNG and current labels.
+Every open screen is live from the moment it appears. There is nothing to turn on. One local connection carries all screens, each step as it starts, and chat updates. It reconnects by itself and stops while the tab is hidden.
 
-Chromium pushes screencast frames. Android requests successive PNG frames over ADB, so its update rate depends on the device and transfer time. Firefox, WebKit and simctl preview use periodic Live view. Streaming pauses periodic checks. **Stop stream** takes a fresh capture for inspection. Hiding the tab ends the stream. Only the latest focused stream is active in a workspace.
+- **Chromium** sends a frame when the page changes, up to about 30 per second.
+- **Android** uses the device's own H.264 recorder, decoded by your browser. Without a working recorder, Screenlab takes pictures instead.
+- **iOS** uses the AXe video stream at half size. The rate depends on how busy the Mac is.
+- **Firefox, WebKit and view-only simulators** use repeated pictures, a few per second at most.
+
+Live video is for watching. Agents and **Inspect** still use full-size captures with labels.
+
+Drag the background or scroll to pan, pinch or Ctrl/Cmd + scroll to zoom, click a screen's title to focus it, and drag a title to move it. Keys: 0 shows everything, 1 to 9 focus a screen, Esc goes back, [ hides the sidebar, n starts a chat.
+
+## Projects and chats
+
+Each project has its own screens, and several chats can run at once. A simulator or emulator shows one app at a time, so it goes to the project that opened it last. The other project shows **Use it here** to take it back.
+
+Build and Fix chats edit the project. Test and Review chats cannot use Claude Code's edit tools, and run in a read-only sandbox in Codex. Shell commands in Claude Code still ask you first. Chats are saved in `~/Screenlab/.screenlab/chats`, not in your project.
 
 ## Conditions and saved versions
 
-Choose **Conditions** to change the selected web viewport's orientation, theme, motion preference or connectivity. Slow network throttling needs Chromium. Return to online to clear it. AXe supports simulator appearance, text size and reduced motion. Android emulators support theme and font scale. These settings persist on the device, including after disconnecting. Restore them manually. The same actions can be recorded via MCP, for example `{"step":{"action":"simulate","target":"phone","value":"dark"}}`.
+Focus a screen and choose **Appearance** to change the selected web viewport's orientation, theme, motion preference or connectivity. Slow network throttling needs Chromium. Return to online to clear it. AXe supports simulator appearance, text size and reduced motion. Android emulators support theme and font scale. These settings persist on the device, including after disconnecting. Restore them manually. The same actions can be recorded via MCP, for example `{"step":{"action":"simulate","target":"phone","value":"dark"}}`.
 
-**Timeline → Save now** keeps a screenshot set in this browser's IndexedDB. **Record changes** saves changed captures at most once every five seconds while the dashboard receives updates. It does not save video frames. Select a thumbnail to compare it with the same screen ID. The timeline keeps the latest 12 sets across projects on this port. **Clear all** deletes this browser's saved versions. Screen contents may be sensitive. Use Pin baseline instead for a temporary comparison.
+**Tools → Saved** keeps screenshot sets in this browser's IndexedDB, the latest 12 across projects on this port. Choose a set to compare it with the screens now. **Tools → Compare** keeps a temporary before picture instead. Screen contents may be sensitive.

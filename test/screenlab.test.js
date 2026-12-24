@@ -116,41 +116,34 @@ test('MCP and dashboard share a journey, locate both boundaries, then verify a r
   const compact = await client.callTool({ name: 'screenlab_state', arguments: { detail: 'summary' } });
   assert.equal(compact.content.length, 1);
   assert.equal(JSON.parse(compact.content[0].text).cards[0].tree, undefined);
-  const page = await lab.browser.newPage({ viewport: { width: 375, height: 810 } });
+  const page = await lab.browser.newPage({ viewport: { width: 1280, height: 810 } });
   page.setDefaultTimeout(30000);
   await page.goto(url);
   await page.click('#connect');
   await page.waitForSelector('.setup');
   await page.getByRole('button', { name: 'Codex', exact: true }).click();
   assert.match(await page.locator('.copyBox pre').first().textContent(), /codex mcp add screenlab/);
-  await page.waitForSelector('#activity:text("Agent")');
-  await page.keyboard.press('Escape');
-  await page.click('#moreMenu summary');
-  await page.click('#brief');
-  assert.match(await page.locator('.copyBox pre').textContent(), /Leave the files unchanged/);
-  await page.getByText('Fix and verify', { exact: true }).click();
-  const task = await page.locator('.copyBox pre').textContent();
-  assert.match(task, /screenlab_scan/);
-  assert.match(task, /focused source edit/);
-  assert.doesNotMatch(task, /127[.]0[.]0[.]1|Show receipt/);
+  await page.waitForSelector('#activity:text("Last request")');
   await page.keyboard.press('Escape');
   await client.callTool({
     name: 'screenlab_act',
     arguments: { step: { action: 'expect', text: 'Show receipt', value: 'unsupported' } },
   });
-  await page.locator('.problem summary').click();
-  const drop = page.getByRole('button', { name: 'Skip this step on phone' });
+  await page.locator('.tag:text("Needs a look")').click();
+  const drop = page.getByRole('button', { name: 'Carry on without this step' });
   await drop.click();
-  await drop.waitFor({ state: 'detached' });
+  await page.waitForFunction(() => document.querySelector('.card .tag').hidden);
   assert.equal(lab.history.length, 1);
-  await page.click('#moreMenu summary');
+  await page.click('#toolsButton');
+  await page.click('[data-tab=compare]');
   await page.click('#pin');
-  assert.equal(await page.evaluate(() => document.body.scrollWidth), 375);
+  await page.waitForSelector('#pin:text("Clear")');
   const next = await call('act', { step: { action: 'click', text: 'Show receipt' } });
   assert.equal(next.cards[0].metrics.excess, 130);
-  await page.waitForSelector('.tag.warn');
+  await page.locator('.card .tag:text("Too wide")').waitFor();
   // A hot update inside the target must not re-open the page or re-click the receipt.
-  await page.click('#live');
+  const frames = () => page.locator('.card canvas').getAttribute('data-frames').then(Number);
+  const seen = await frames();
   await lab.sessions[0].page.evaluate(() => {
     document.title = 'Updated live';
     const tiny = document.createElement('button');
@@ -159,8 +152,7 @@ test('MCP and dashboard share a journey, locate both boundaries, then verify a r
     tiny.textContent = 'Small control';
     document.body.append(tiny);
   });
-  await page.waitForFunction(() => document.querySelector('.stage img')?.alt.includes('Updated live'));
-  await page.click('#live');
+  await page.waitForFunction((n) => Number(document.querySelector('.card canvas').dataset.frames) > n, seen);
   const fresh = await call('state', { refresh: true, screen: 'phone' });
   assert.equal(fresh.history.length, 2);
   assert.equal(fresh.flow.steps.length, 1);
@@ -186,10 +178,8 @@ test('MCP and dashboard share a journey, locate both boundaries, then verify a r
     scan.measurements.map((m) => m.width),
   );
   assert.equal(after.flow.steps.length, 1);
-  await page.waitForSelector('#compare .pair');
-  await page.click('#viewLive');
-  await page.click('.bar button');
-  assert.equal(await page.locator('dialog img').count(), 2);
+  await page.waitForSelector('#compare .pair img');
+  assert.equal(await page.locator('#compare img').count(), 2);
   assert.equal((await call('state')).revision, after.revision);
 });
 

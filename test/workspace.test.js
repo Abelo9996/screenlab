@@ -66,38 +66,38 @@ test('stream, rotate, simulate connectivity and compare saved frames after reope
       screens: [{ id: 'phone', width: 375, height: 760 }],
     },
   });
-  const page = await lab.browser.newPage({ viewport: { width: 375, height: 760 } });
+  const page = await lab.browser.newPage({ viewport: { width: 1280, height: 800 } });
+  page.setDefaultTimeout(15000);
   const errors = [];
   page.on('pageerror', (err) => errors.push(err.message));
   await page.goto(url);
-  await page.getByText('Focus', { exact: true }).click();
-  await page.click('#video');
-  await page.waitForSelector('.stage img[src^="data:image/jpeg"]');
-  const src = await page.locator('.stage img').getAttribute('src');
-  await page.waitForTimeout(200);
+  const frames = () => page.locator('.card canvas').getAttribute('data-frames').then(Number);
+  await page.waitForSelector('.card:not(.booting) canvas[data-frames]');
+  const seen = await frames();
   await lab.sessions[0].page.evaluate(() => {
     document.body.style.background = 'green';
-    document.title = 'Updated';
   });
-  await page.waitForFunction((old) => document.querySelector('.stage img').src !== old, src);
-  await page.click('#video');
-  await page.waitForSelector('.stage img[alt*="Updated"]');
-  await page.click('#moreMenu summary');
-  await page.click('#timeline');
-  await page.getByText('Save now', { exact: true }).click();
+  await page.waitForFunction((n) => Number(document.querySelector('.card canvas').dataset.frames) > n, seen);
+  // The agent's input is drawn on the screen while it happens.
+  const acting = lab.run({ op: 'act', step: { action: 'click', text: 'First page' } });
+  await page.locator('.caption.on', { hasText: 'Tapping "First page"' }).waitFor();
+  await acting;
+  await page.click('#toolsButton');
+  await page.click('[data-tab=saved]');
+  await page.click('#saveNow');
   await page.waitForSelector('.version');
-  await page.keyboard.press('Escape');
-  await page.click('#moreMenu summary');
-  await page.click('#conditions');
-  await page.getByText('rotate', { exact: true }).click();
-  await page.waitForSelector('.dims:text("760 × 375")');
-  assert.equal(await page.evaluate(() => document.body.scrollWidth), 375);
+  await page.click('.card .head h3');
+  await page.getByRole('button', { name: 'Appearance' }).click();
+  await page.getByRole('button', { name: 'Rotate' }).click();
+  await page.waitForSelector('.card .sub:text("760 × 375")');
+  // A reload reconnects by itself and still has the current picture and saved versions.
   await page.reload();
-  await page.click('#moreMenu summary');
-  await page.click('#timeline');
-  await page.click('.strip button');
-  assert.equal(await page.locator('.compare img').count(), 2);
-  await page.keyboard.press('Escape');
+  await page.waitForSelector('.card:not(.booting) canvas[data-frames]');
+  await page.click('#toolsButton');
+  await page.click('[data-tab=saved]');
+  await page.click('.version');
+  await page.waitForSelector('#compare img');
+  assert.equal(await page.locator('#compare img').count(), 2);
   const simulate = (value) =>
     lab.run({ op: 'act', step: { action: 'simulate', value, target: 'phone' } });
   for (const value of ['dark', 'slow-3g', 'offline', 'online']) {

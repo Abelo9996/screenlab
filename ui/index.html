@@ -5,75 +5,90 @@
   <title>Screenlab</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="/style.css" />
-  <header>
-    <h1>
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <rect x="2" y="3" width="20" height="15" rx="3" />
-        <path d="M8 21h8M12 18v3" /></svg
-      >Screenlab
-    </h1>
-    <form id="open">
-      <input
-        id="url"
-        type="text"
-        inputmode="url"
-        spellcheck="false"
-        placeholder="localhost:3000 or any URL"
-        aria-label="Website URL"
-        autocomplete="off"
-      />
-      <button class="primary" id="openButton">Open</button>
-    </form>
-    <span id="status" role="status">Connecting</span>
-    <button type="button" id="devices">Add device</button>
-    <button type="button" id="connect">Connect agent</button>
-  </header>
-  <div id="shell">
-    <main>
-      <div class="line" id="toolbar" hidden>
-        <nav class="views" aria-label="View">
-          <button type="button" id="viewLive" aria-pressed="true">Screens</button>
-          <button type="button" id="viewCompare" aria-pressed="false" hidden>Compare</button>
-        </nav>
-        <button id="live" aria-pressed="false">Live view</button>
-        <select id="interval" aria-label="Live capture interval" hidden>
-          <option value="2">every 2 s</option>
-          <option value="5" selected>every 5 s</option>
-          <option value="15">every 15 s</option>
-        </select>
-        <span id="timestamp"></span>
-        <label class="zoom">Size <input type="range" id="zoom" min="0.5" max="2.5" step="0.1" value="1" aria-label="Screen size" /></label>
-        <details class="menu" id="showMenu"><summary>Show</summary><div id="showList"></div></details>
-        <button id="video" hidden>Stream</button>
-        <details class="menu" id="moreMenu">
-          <summary>More</summary>
-          <div>
-            <button id="timeline">Timeline</button>
-            <button id="conditions" hidden>Conditions</button>
-            <button id="pin">Pin baseline</button>
-            <button id="brief">Copy an agent task</button>
-            <button type="button" id="sizes">Web sizes</button>
-          </div>
-        </details>
-        <button id="replay">Replay journey</button>
+  <div id="app" data-layout="home">
+    <aside id="side" aria-label="Projects and chats">
+      <div class="brand">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="2" y="3" width="20" height="15" rx="3" />
+          <path d="M8 21h8M12 18v3" />
+        </svg>
+        <h1>Screenlab</h1>
+        <button type="button" class="icon" id="fold" title="Hide sidebar ([)" aria-label="Hide sidebar">
+          <svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6" /></svg>
+        </button>
       </div>
-      <p id="error" role="alert" hidden></p>
-      <p id="videoStatus" role="status" hidden></p>
-      <div id="busy" role="status" hidden>Preparing screens…</div>
-      <div id="desk">
-        <div id="wall"></div>
+      <button type="button" class="primary wide" id="new">New chat</button>
+      <div id="filters" role="group" aria-label="Show chats of type"></div>
+      <nav id="tree" aria-label="Projects"></nav>
+      <div class="foot">
+        <button type="button" id="devices">Devices</button>
+        <button type="button" id="connect">Connect agent</button>
+      </div>
+    </aside>
+
+    <section id="chat" aria-label="Chat">
+      <header>
+        <span class="dot" id="chatDot"></span>
+        <div class="names">
+          <h2 id="chatTitle" title="Double-click to rename"></h2>
+          <p id="chatSub"></p>
+        </div>
+        <button type="button" class="icon" id="chatDelete" title="Delete chat" aria-label="Delete chat">
+          <svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" /></svg>
+        </button>
+      </header>
+      <div id="messages" aria-live="polite" tabindex="0"></div>
+      <button type="button" id="latest" hidden>Jump to latest</button>
+      <div id="asks"></div>
+      <form id="say">
+        <textarea id="sayText" rows="1" aria-label="Message the agent" placeholder="Ask for a change"></textarea>
+        <div class="row">
+          <select id="chatModel" aria-label="Model"></select>
+          <select id="chatEffort" aria-label="Effort"></select>
+          <span class="space"></span>
+          <button type="button" id="stopChat" hidden>Stop</button>
+          <button class="primary round" title="Send (Enter)" aria-label="Send">
+            <svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6" /></svg>
+          </button>
+        </div>
+      </form>
+    </section>
+    <div id="grip" role="separator" aria-orientation="vertical" aria-label="Resize chat" tabindex="0"></div>
+
+    <main id="stage" aria-label="Screens">
+      <div id="bar">
+        <div id="chips" role="group" aria-label="Show or hide screens"></div>
+        <span id="status" role="status"></span>
+        <span class="space"></span>
+        <div class="seg" role="group" aria-label="Layout">
+          <button type="button" data-set="chat" title="Chat only">Chat</button>
+          <button type="button" data-set="split" title="Chat and screens">Split</button>
+          <button type="button" data-set="screens" title="Screens only">Screens</button>
+        </div>
+        <div class="seg" role="group" aria-label="Zoom">
+          <button type="button" id="zoomOut" title="Zoom out (-)" aria-label="Zoom out">−</button>
+          <button type="button" id="fitAll" title="Fit every screen (0)">Fit</button>
+          <button type="button" id="zoomIn" title="Zoom in (+)" aria-label="Zoom in">+</button>
+        </div>
+        <button type="button" id="toolsButton" aria-expanded="false">Tools</button>
+      </div>
+      <div id="view">
+        <div id="world"></div>
+        <div id="empty" hidden></div>
         <div id="compare" hidden></div>
-        <div id="welcome" hidden>
-          <h2>Give your coding agent eyes on your app.</h2>
-          <p>Describe an app or a change. Your agent builds it while every screen updates here.</p>
-          <form id="start">
-            <textarea id="idea" rows="4" aria-label="What should the agent build?" placeholder="A habit tracker with a streak calendar and reminders"></textarea>
-            <fieldset class="chips" aria-label="Platforms">
-              <label><input type="checkbox" name="platform" value="web" checked /> Web</label>
-              <label><input type="checkbox" name="platform" value="ios" checked /> iOS</label>
-              <label><input type="checkbox" name="platform" value="android" checked /> Android</label>
-            </fieldset>
-            <div class="line">
+      </div>
+      <div id="dock" hidden></div>
+      <aside id="tools" aria-label="Tools" hidden></aside>
+    </main>
+
+    <section id="home" aria-label="New chat">
+      <div class="inner">
+        <h2 id="homeTitle">What should we build?</h2>
+        <form id="start">
+          <div id="types" role="radiogroup" aria-label="Type of chat"></div>
+          <div class="box">
+            <textarea id="idea" rows="3" aria-label="What should the agent do?"></textarea>
+            <div class="row">
               <select id="client" aria-label="Agent">
                 <option value="claude">Claude Code</option>
                 <option value="codex">Codex</option>
@@ -81,88 +96,49 @@
               </select>
               <select id="model" aria-label="Model"></select>
               <select id="effort" aria-label="Effort"></select>
-              <input id="command" hidden placeholder="gemini -p {prompt}" aria-label="CLI command with {prompt}" />
-              <button class="primary">Start building</button>
+              <span class="space"></span>
+              <button class="primary">Start</button>
             </div>
-            <input id="folder" placeholder="Optional: work in an existing folder, e.g. ~/Downloads/my-app" aria-label="Existing project folder" />
-            <p class="fine" id="projectNote"></p>
-          </form>
-          <section id="projects" hidden>
-            <h3>Your projects</h3>
-            <div id="projectList"></div>
-          </section>
-          <p class="fine">Or open a running app with the URL bar above, or <button type="button" class="link" id="import">a saved journey</button>.</p>
-</div>
+            <input id="command" hidden placeholder="gemini -p {prompt}" aria-label="CLI command with {prompt}" />
+          </div>
+          <div class="row wrap">
+            <label class="field"
+              >Project
+              <select id="where"></select>
+            </label>
+            <label class="field" id="folderField" hidden
+              >Folder
+              <input id="folder" list="folders" placeholder="~/Downloads/my-app" autocomplete="off" spellcheck="false" />
+              <datalist id="folders"></datalist>
+            </label>
+            <fieldset class="toggles" aria-label="Platforms">
+              <label><input type="checkbox" name="platform" value="web" checked /><span>Web</span></label>
+              <label><input type="checkbox" name="platform" value="ios" checked /><span>iOS</span></label>
+              <label><input type="checkbox" name="platform" value="android" checked /><span>Android</span></label>
+            </fieldset>
+          </div>
+          <p class="problem" id="startProblem" role="alert" hidden></p>
+        </form>
+        <form id="open">
+          <label class="field"
+            >Or watch an app that is already running
+            <span class="row">
+              <input id="url" inputmode="url" spellcheck="false" placeholder="localhost:3000" autocomplete="off" />
+              <button id="openButton">Open</button>
+            </span>
+          </label>
+        </form>
       </div>
-    </main>
-    <aside id="rail" hidden>
-      <nav class="views" aria-label="Panel">
-        <button type="button" id="tabChat" aria-pressed="false">Chat</button>
-        <button type="button" id="tabJourney" aria-pressed="true">Journey</button>
-      </nav>
-      <section id="chatPane" hidden>
-        <div class="line" id="chatBar" hidden>
-          <select id="chatModel" aria-label="Model"></select>
-          <select id="chatEffort" aria-label="Effort"></select>
-        </div>
-        <p class="fine" id="chatHead">No chat yet. Describe an app on the home screen (clear the URL and press Open) to start one.</p>
-        <div id="messages" aria-live="polite"></div>
-        <div id="asks"></div>
-        <form id="say">
-          <textarea id="sayText" rows="2" aria-label="Message the agent" placeholder="Ask for a change"></textarea>
-          <div class="line"><button class="primary">Send</button><button type="button" id="stopChat">Stop</button></div>
-        </form>
-      </section>
-      <section id="journeyPane">
-        <p id="agent">No agent connected</p>
-      <ol id="history"></ol>
-      <details id="stepBox">
-        <summary>Run a step yourself</summary>
-        <p id="guide"></p>
-        <form id="action">
-          <select id="target" aria-label="Target"></select>
-          <select id="actionType" aria-label="Action">
-            <option value="click">Tap</option>
-            <option value="fill">Type into</option>
-            <option value="expect">Expect text</option>
-            <option value="type">Type at cursor</option>
-            <option value="key">Key</option>
-            <option value="back">Back</option>
-            <option value="home">Home</option>
-            <option value="scroll">Scroll</option>
-            <option value="inspect">Refresh</option>
-          </select>
-          <input id="text" aria-label="Target text" placeholder="Label or visible text" />
-          <input id="value" aria-label="Value" placeholder="Value" hidden />
-          <select id="direction" aria-label="Direction" hidden>
-            <option>down</option>
-            <option>up</option>
-          </select>
-          <button class="primary">Run step</button>
-        </form>
-      </details>
-      <details id="scanBox">
-        <summary>Find widths that overflow</summary>
-        <form id="scan">
-          <select id="screen" aria-label="Screen to resize"></select>
-          <label>From<input type="number" id="from" value="320" min="240" max="2560" required /></label>
-          <label>To<input type="number" id="to" value="480" min="240" max="2560" required /></label>
-          <label>Step<input type="number" id="step" value="16" min="1" max="320" required /></label>
-          <button>Scan</button>
-        </form>
-        <div id="result"></div>
-      </details>
-      <div class="journey">
-        <button id="save">Save journey</button><button id="load">Open journey</button>
-        <input type="file" accept=".json" id="file" hidden />
-      </div>
-      </section>
-      <p class="fine">Local only. Use test data: replays repeat every step, and captures can hold private data.</p>
-    </aside>
+    </section>
+    <button type="button" class="icon" id="unfold" title="Show sidebar ([)" aria-label="Show sidebar">
+      <svg viewBox="0 0 24 24"><path d="M10 6l6 6-6 6" /></svg>
+    </button>
   </div>
+  <div id="toasts" role="alert"></div>
   <dialog>
-    <form method="dialog"><button aria-label="Close">Close</button></form>
+    <form method="dialog"><button class="icon" aria-label="Close">×</button></form>
     <div id="detail"></div>
   </dialog>
+  <input type="file" accept=".json" id="file" hidden />
   <script src="/app.js" type="module"></script>
 </html>
