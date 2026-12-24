@@ -283,3 +283,104 @@ test('an explicit stable wait cannot pass when the browser reports a settle time
   d.page = { evaluate: async () => false };
   await assert.rejects(d.act({ action: 'wait', value: 'stable' }), /did not stabilize/);
 });
+test('Android 14 exposes the active font scale in the window dump when settings are unset', async () => {
+  const { device } = android();
+  const run = device.adb;
+  device.adb = async (...args) => {
+    if (args[0] === 'settings') return { stdout: 'null' };
+    if (args[1] === 'activity') return { stdout: '' };
+    if (args[1] === 'window')
+      return { stdout: '  mGlobalConfiguration={1.0 310mcc260mnc [en_US] ldltr}' };
+    return run(...args);
+  };
+  const { environment } = await device.read(true, 'image');
+  assert.equal(environment.textSize, '1.0');
+  assert.equal(environment.motion, 'unknown');
+});
+test('Android captures include static status text after a system dialog', async () => {
+  const { device } = android();
+  const call = device.call;
+  device.call = async (...args) => {
+    if (args[0] !== 'snapshot') return call(...args);
+    const nodes = [{ kind: 'button', label: 'Ask for microphone' }];
+    if (!args.includes('-i')) nodes.push({ kind: 'text', text: 'Access refused' });
+    return JSON.stringify({ nodes });
+  };
+  const card = await device.read(false, 'tree');
+  assert.match(card.tree, /Access refused/);
+  assert.match(card.tree, /Ask for microphone/);
+});
+
+test('Android status bar text cannot hide a bare WebView or appear as a page update', async () => {
+  const { device } = android();
+  const call = device.call;
+  let reads = 0;
+  device.call = async (...args) => {
+    if (args[0] !== 'snapshot') return call(...args);
+    return JSON.stringify({
+      nodes: [
+        {
+          kind: 'text',
+          identifier: 'com.android.systemui:id/clock',
+          text: '10:0' + reads++,
+          rect: { y: 1, height: 127 },
+        },
+        { kind: 'image', label: 'Android System notification', rect: { y: 1, height: 127 } },
+        { kind: 'webview', rect: { y: 128, height: 2200 } },
+      ],
+    });
+  };
+  const card = await device.read(false, 'tree');
+  assert.equal(card.timings.treeRetries, 1);
+  assert.match(card.warning, /WebView exposed no controls/);
+  assert.doesNotMatch(card.tree, /10:0|notification/);
+});
+
+test('an Android launcher freeze is distinct from an unresponsive app under test', async () => {
+  for (const pkg of ['com.google.android.apps.nexuslauncher', 'org.example.probe']) {
+    const lab = new Lab({ native: ['android:emulator-5554:org.example.probe'] });
+    const d = lab.native[0];
+    d.open = async () => {};
+    d.read = async () => ({ id: 'android' });
+    let attempts = 0;
+    d.act = async () => {
+      attempts++;
+      throw Error(
+        'Error (COMMAND_FAILED): Android system dialog is blocking press: Application Not Responding: ' +
+          pkg +
+          ' (package ' +
+          pkg +
+          '). May have reached the device. Next: Run snapshot.',
+      );
+    };
+    const state = await lab.run({
+      op: 'open',
+      flow: { steps: [{ action: 'click', target: 'android', text: 'Next' }] },
+    });
+    const card = state.cards[0];
+    const cause = pkg === d.app ? 'appUnresponsive' : 'externalAppUnresponsive';
+    assert.equal(card.errorInfo.cause, cause);
+    assert.equal(card.errorInfo.blockingPackage, pkg);
+    assert.equal(state.history[1].events[0].cause, cause);
+    assert.match(state.coverage[0].unchecked[0].reason, /input may have landed/i);
+    assert.equal(attempts, 1);
+  }
+});
+
+test('Android reports when the launcher or a system picker has focus after a tap', async () => {
+  const { device } = android();
+  const run = device.adb;
+  let focus;
+  device.adb = async (...args) => (args[1] === 'window' ? { stdout: focus } : run(...args));
+  for (const pkg of ['com.google.android.apps.nexuslauncher', 'com.android.documentsui', device.app]) {
+    focus = '  mCurrentFocus=Window{7a9a u0 ' + pkg + '/.MainActivity}';
+    const card = await device.read(false, 'image');
+    assert.equal(card.environment.foregroundPackage, pkg);
+    assert.equal(card.environment.appFocused, pkg === device.app);
+    assert.equal(card.warning.includes('has focus'), pkg !== device.app);
+  }
+  focus = 'mCurrentFocus=null';
+  const card = await device.read(false, 'image');
+  assert.equal(card.environment.appFocused, undefined);
+  assert.doesNotMatch(card.warning, /has focus/);
+});

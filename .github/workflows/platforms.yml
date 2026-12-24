@@ -65,9 +65,31 @@ jobs:
       - name: Check live appearance changes in iOS Settings
         if: matrix.platform == 'ios'
         run: node checks/ios-preview.mjs
+      - name: Install pinned simulator bridge
+        if: matrix.platform == 'ios'
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --retry 3 -fsSL https://github.com/cameroncooke/AXe/releases/download/v2.2.0/AXe-macOS-v2.2.0-universal.tar.gz -o axe.tgz
+          echo '456772eeec29cc3a4bcdf7f8fa46dfea39aa5e21350feea027e7e7c2f1c76922  axe.tgz' | shasum -a 256 -c -
+          mkdir bridge
+          tar xzf axe.tgz -C bridge
+          echo "$RUNNER_TEMP/bridge" >> "$GITHUB_PATH"
       - name: Compare microphone requests with the app's permission state
         if: always() && matrix.platform == 'ios' && env.TEST_DEVICE != ''
-        run: bash checks/permission-probe.sh
+        run: |
+          bash checks/permission-probe.sh
+          node checks/ios-dialog.mjs
+      - name: Exercise Android system sheets
+        if: matrix.platform == 'android'
+        run: |
+          bash checks/android-probe/build.sh
+          adb shell dumpsys webviewupdate
+          node checks/android-probe/run.mjs || {
+            adb logcat -b crash -d -t 80
+            adb shell dumpsys activity exit-info org.example.screenlabprobe | head -80
+            adb shell dumpsys webviewupdate
+            exit 1
+          }
       - name: Launch, inspect and navigate Settings
         if: matrix.platform == 'android'
         run: node checks/native.mjs ${{ matrix.platform }}

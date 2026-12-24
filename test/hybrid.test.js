@@ -408,3 +408,34 @@ test('replace only a confirmed zero-event iOS refusal at the reviewed revision w
     assert.equal(calls.filter((c) => c[0] === 'tap').length, 2);
   }
 });
+
+test('iOS reads a fresh tree after a system action and preserves the receipt separately', async (t) => {
+  const { lab, device, calls } = simulated(t);
+  device.authorization = async () => 'granted';
+  device.copy = async () => {};
+  const steps = [
+    { action: 'dialog', text: 'Next' },
+    { action: 'file', text: 'Next' },
+    { action: 'pick', text: 'Next' },
+    { action: 'date', text: 'Next', value: '2026-12-24' },
+    { action: 'type', paste: true, value: '東京' },
+    { action: 'permission', text: 'microphone', value: 'grant' },
+  ];
+  await lab.run({ op: 'open', flow: {} });
+  for (const step of steps) {
+    const before = calls.filter((c) => c[0] === 'describe-ui').length;
+    const result = await lab.run({ op: 'act', step: { ...step, target: 'ios' } });
+    const [card] = result.cards;
+    const [event] = result.operation.events;
+    assert.ifError(card.error);
+    assert.match(card.tree, /Next/);
+    assert.ok(calls.filter((c) => c[0] === 'describe-ui').length > before);
+    if (step.action === 'permission') assert.equal(event.permission.state, 'granted');
+    else assert.ok(event.inputMethod);
+    if (['dialog', 'file', 'pick'].includes(step.action)) {
+      assert.equal(event.changed, false);
+      assert.match(event.changeWarning, /No visible change/);
+    }
+  }
+  assert.equal(calls.filter((c) => c[0] === 'tap').length, 4);
+});
