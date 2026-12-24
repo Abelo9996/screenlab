@@ -47,13 +47,14 @@ test('device bridge uses explicit targets, isolated sessions and PNG output', as
         );
       return 'Save';
     });
+    native.sim = native.adb = async () => ({ stdout: '' });
     await native.open();
     await native.act({ action: 'click', text: 'Save' });
     assert.equal((await native.read()).width, 1);
     await native.close();
     assert.deepEqual(
       calls.map((a) => a[0]),
-      ['open', 'press', 'snapshot', 'screenshot', 'close'],
+      ['open', 'press', 'screenshot', 'screenshot', 'snapshot', 'close'],
     );
     assert.ok(
       calls.every(
@@ -209,6 +210,6 @@ test('iOS preview remains observable without accepting interactive commands', as
       lab.run({ op: 'act', step: { action: 'click', text: 'Save', target } }),
       /view only/,
     );
-  assert.deepEqual(calls, ['launch', 'io', 'io']);
+  assert.deepEqual(calls, ['launch', 'io', 'list', 'ui', 'ui', 'spawn', 'io']);
   assert.equal(lab.history.length, 1);
 });

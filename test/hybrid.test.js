@@ -258,7 +258,7 @@ test('WebKit tap retries only an explicit refusal with zero input and a new snap
     assert.deepEqual(snapshots, expected === 2 ? ['s1', 's2'] : ['s1']);
   }
 });
-test('image actions skip settling and request a fresh tree on demand', async (t) => {
+test('image actions settle before capture and request a fresh tree on demand', async (t) => {
   const { lab, calls } = simulated(t);
   await lab.run({ op: 'open', flow: {} });
   calls.length = 0;
@@ -270,7 +270,7 @@ test('image actions skip settling and request a fresh tree on demand', async (t)
   assert.ok(state.cards[0].image);
   assert.deepEqual(
     calls.map((c) => c[0]),
-    ['tap', 'io'],
+    ['tap', 'io', 'io', 'list', 'ui', 'ui', 'spawn'],
   );
   const text = await lab.run({ op: 'state', detail: 'tree', screen: 'ios' });
   assert.match(text.cards[0].tree, /Next/);

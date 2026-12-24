@@ -61,6 +61,28 @@ try {
   const opened = await drive({ action: 'click', text: 'Library' });
   assert.match(opened.tree, /Opened/);
   console.log('Verified fixed control after swipe and refresh');
+  const form = await drive({ action: 'click', text: 'Form' });
+  console.log('Form controls', form.tree?.slice(0, 1800));
+  const select = await drive({ action: 'click', text: 'Daily' });
+  console.log('Options', select.tree?.slice(0, 1200));
+  const picked = await drive({ action: 'pick', text: 'Monthly' });
+  assert.match(picked.tree, /Monthly/);
+  const date = await drive({ action: 'date', text: 'Visit date', value: '2026-12-24' });
+  console.log('Date entered', date.tree?.slice(0, 1400));
+  assert.match(date.tree, /2026-12-24/);
+  const input = await drive({ action: 'fill', text: 'City', value: '東京' });
+  console.log('City entered', input.tree?.slice(0, 1400));
+  assert.match(input.tree, /東京/);
+  console.log('Verified picker, date and Unicode input');
+  for (const value of ['grant', 'deny', 'reset']) {
+    const result = await lab.run({
+      op: 'act',
+      step: { action: 'permission', target: 'android', text: 'microphone', value },
+    });
+    const event = result.operation.events[0];
+    console.log('Android microphone', value, event.permission, event.error);
+    assert.ok(event.permission?.verified && !event.error);
+  }
   console.log('Visible labels', { name: /Name/.test(card.tree), join: /Join/.test(card.tree) });
 } finally {
   await lab.close();

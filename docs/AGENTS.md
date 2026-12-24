@@ -24,7 +24,7 @@ The CLI uses the same step and evidence fields as MCP. Use `op` with `open` and 
 
 ## Scope a shared journey
 
-Running both virtual devices can overload a laptop. Start with web or one native target. `screenlab doctor` explains the tradeoff. For all targets, run `screenlab dev ios android web --live-url http://127.0.0.1:5173 --journey screens.json --max-steps 400`. To attach just the browser to an existing server use `screenlab dev web --live-url http://127.0.0.1:5173`.
+Running both virtual devices can overload a laptop. Start with web or one native target. `screenlab doctor` explains the tradeoff. For all targets, run `screenlab dev ios android web --allow-multiple --live-url http://127.0.0.1:5173 --journey screens.json --max-steps 400`. To attach just the browser to an existing server use `screenlab dev web --live-url http://127.0.0.1:5173`.
 
 ```sh
 screenlab send '{"op":"pause","target":"android","paused":true}'
@@ -154,3 +154,45 @@ screenlab send '{"op":"act","replaceRefused":17,"step":{"action":"tap","target":
 MCP `screenlab_act` accepts the same fields without `op`. Confirm the outcome with `expect`. The new history entry keeps `replacedRefusal` for review. Replay uses only the replacement tap. Screenlab rejects stale revisions, out-of-bounds taps and uncertain delivery. A revision tracks Screenlab observations, so check again if the app might have changed independently.
 
 After a failed step, later interactions skip that screen. Use recovery above or repair the cause and replay from the dashboard. Scan after the last action. A new action clears the scan. In-session replay rechecks previous samples and refines changes. Exported journeys retain scan settings and resample from scratch. Scans allow up to 64 initial intervals and 100 unique samples.
+
+## Before driving a device
+
+Screenlab manages startup. Do not start another simulator first. Run `screenlab devices` to check the inventory. A running Screenlab device is reused and left running on exit. To work with a different booted phone, explicitly attach its ID and installed app using `--native`. Screenlab refuses to start another virtual device by default. Only use `--allow-multiple` on a host set up for that load. For MCP preview, the workspace owner sets the flag at startup. The agent cannot turn it on through a tool call.
+
+Booting is blocked when the one-minute load reaches twice the available CPU count. On Windows the boot check samples CPU use over half a second and refuses above 90 percent. Wait for load to fall. Pausing input does not stop an emulator.
+
+## Verify a result
+
+Read `coverage` in the response or in `report.json` from `--out`. Each screen has its own checked steps and unchecked steps with reasons. Step zero is open. A checked input only means the driver sent it. Confirm the result with an `expect` or a reviewed image. A warning about an unchanged frame, an unstable capture, overload or software graphics calls for another look before reporting a bug. Recovery history is separate.
+
+Each captured card has `environment` with device, model, OS, graphics, theme, text size, motion and host load. Recorded events keep their own settings. Web text size is the root font size and the device is a viewport. iOS text size is a content size category and Android uses font scale. Unavailable readings are `unknown`. Fast native refreshes can reuse settings sampled within the last 1.5 seconds. A live video frame is not an assertion.
+
+Browser graphics detection uses Chromium’s reported renderer. Other browsers can report `unknown`.
+
+On Android, compare suspicious images by saving the first run, stopping the lab that owns the emulator and repeating the same journey with another renderer. Review the journey for side effects before replaying. Use a disposable test build. Replace the package below with its installed ID.
+
+```sh
+screenlab send '{"op":"refresh","target":"android"}' --out first
+screenlab stop
+screenlab dev android --app org.example.walk --graphics host --journey first/journey.json
+```
+
+Use `--graphics software` for the reverse comparison. Screenlab requests host graphics on a fresh boot, or auto on Linux without a graphics device. A renderer change requires a stopped emulator. Screenlab never restarts a pre-existing device for this. Check the observed renderer in the new capture.
+
+## Forms, motion and permissions
+
+```sh
+screenlab send '{"op":"act","step":{"target":"phone","action":"date","selector":"#start","value":"2026-12-24"}}'
+screenlab send '{"op":"act","step":{"target":"phone","action":"pick","selector":"#plan","value":"Monthly"}}'
+screenlab send '{"op":"act","step":{"target":"phone","action":"file","selector":"#upload","value":"sample.txt"}}'
+screenlab send '{"op":"act","step":{"target":"android","action":"pick","text":"Monthly"}}'
+screenlab send '{"op":"act","step":{"target":"ios","action":"dialog","text":"Cancel"}}'
+screenlab send '{"op":"act","step":{"target":"android","action":"simulate","value":"reduce-motion"}}'
+screenlab send '{"op":"act","step":{"target":"android","action":"simulate","value":"normal-motion"}}'
+screenlab send '{"op":"act","step":{"target":"phone","action":"permission","text":"microphone","value":"deny"}}'
+```
+
+- Web `file` generates a small text fixture in memory. It never reads a local path. Web `pick` selects an option by label. Native `file`, `pick` and `dialog` tap a visible item by its exact accessibility label. Open the picker first. Use `date` only on editable date fields. For wheels and calendar grids, use gestures or visible buttons and verify the resulting value. An inaccessible system sheet still requires manual inspection. No user scripts are executed by these actions.
+- Use normal `fill` or `type` for Unicode. For text absent from the simulated keyboard layout, focus the field first and use `{"action":"type","target":"ios","value":"東京","paste":true}`. This explicitly replaces the simulator clipboard, which may sync to the Mac. Avoid secrets. The recorded input method is `simulator paste`. Check the field afterward.
+- Motion settings persist on native devices. Android changes all three animation scales to zero or one. iOS requires an AXe and Xcode combination that supports the setting. Browser contexts initially request reduced motion. Run the same interaction with normal motion to cover transitions.
+- Use `permission` with a single target, `text` of `microphone` or `camera`, and `value` of `grant`, `deny` or `reset`. This changes permissions only for the selected app or Chromium origin. Android may stop the app on revocation. Check which screen is visible before continuing. Screenlab checks authorization state only. On iOS it looks up the selected app in the simulator’s read-only microphone permission records. A denied authorization cannot prove an active recording stopped, so denial enforcement still needs a physical device. Unsupported enforcement is marked `not testable here`, leaves an unchecked step, exits nonzero and appears as skipped in JUnit. Inspect the device before recovery.

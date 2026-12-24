@@ -80,3 +80,20 @@ The [interactive replay](https://abelo9996.github.io/screenlab/) uses the six [o
 Run `npm test`. The integration test connects a real MCP client, a browser dashboard and a local fixture. It reveals a receipt, finds overflow from 350 through 405 px, checks the suspected element and repeats the same interaction after a CSS change. This fixture isolates a known failure for tests. It provides no evidence of a defect in Playwright.
 
 The [Actions workflow](https://github.com/Abelo9996/screenlab/actions/workflows/test.yml) covers Ubuntu, Windows and macOS. It runs on pull requests and pushes to main and can also be triggered manually. Native command tests use an injected driver and check the installed CLI version. They do not boot devices.
+
+## Startup with an existing device
+
+On December 24, 2026, the [guarded reproduction](https://github.com/Abelo9996/screenlab/actions/runs/51607800248) ran the unmodified CLI from 1c3b6b7 on a hosted Mac. One iPhone 17 Pro running iOS 26.5 was already booted. `screenlab boot ios` requested `simctl create Screenlab` for a second iPhone 17 Pro. A command guard allowed inventory reads and blocked creation. The CLI exited 1 and the same single device remained booted. This reproduces the extra device request without measuring or inducing the reported overload.
+
+The [repeat on iOS 26.4.1](https://github.com/Abelo9996/screenlab/actions/runs/51608667936) reported the iPhone 17 Pro and refused to create or boot another device. The host load threshold is exercised with injected load readings in `test/ownership.test.js`. No stress test deliberately overloads the host.
+
+## What capture conditions establish
+
+- The [Android 14 baseline](https://github.com/Abelo9996/screenlab/actions/runs/51608671133) reported SwiftShader through SurfaceFlinger. The original Settings capture had no environment, warning or coverage. A [repeat with the updated driver](https://github.com/Abelo9996/screenlab/actions/runs/51609404820) detected software graphics, checked motion in both modes and read back microphone grant, denial and reset in a disposable Capacitor app. These checks did not reproduce page clipping or compare with a hardware GPU.
+- The [iOS authorization probe](https://github.com/Abelo9996/screenlab/actions/runs/51609520465) launched a separate Swift app after each permission change. It reported granted, denied and undetermined in that order. The probe never recorded audio. Authorization alone cannot prove an active recording ended.
+- The browser regression in `test/trust.test.js` opens a loopback form in Chromium. It checks a date, a select option, a generated upload, Unicode text, motion and the microphone permission state. Native system sheets depend on which controls the OS exposes. See [the agent guide](AGENTS.md#forms-motion-and-permissions) for how to interpret these results.
+
+### Device checks after integration
+
+- [iOS Settings and permission checks](https://github.com/Abelo9996/screenlab/actions/runs/51611803622) verified refusal to boot a second phone, light and dark captures, and agreement between Screenlab and the test app after grant, deny and reset. The denial result explicitly reported enforcement as `not testable here`.
+- [Android 14 and Chromium](https://github.com/Abelo9996/screenlab/actions/runs/51611933907) delivered JPEG and H.264 frames through the shared live feed. The Capacitor fixture verified a fixed control after scrolling, a picker option, an editable date, Japanese text and all three microphone permission changes. Default font scale and motion were unreadable on the initial capture. The runner verified both motion settings after explicitly applying them.

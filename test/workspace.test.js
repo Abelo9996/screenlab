@@ -37,13 +37,18 @@ test('project discovery uses metadata without running scripts and prefers dedica
   assert.equal(simulatorPair(list).type, 'new-phone');
   const calls = [];
   assert.equal(
-    await boot('ios', async (file, args) => {
-      calls.push(args);
-      return args[1] === 'list' ? JSON.stringify(list) : 'created';
-    }),
+    await boot(
+      'ios',
+      async (file, args) => {
+        calls.push(args);
+        return args[1] === 'list' ? JSON.stringify(list) : 'created';
+      },
+      undefined,
+      { 'allow-multiple': true, load: { average: 1, cores: 8 } },
+    ),
     'created',
   );
-  assert.deepEqual(calls.at(-1), ['simctl', 'bootstatus', 'created', '-b']);
+  assert.ok(calls.some((args) => args[1] === 'bootstatus' && args[2] === 'created'));
 });
 test('stream, rotate, simulate connectivity and compare saved frames after reopening', async (t) => {
   const site = createServer((_, res) => {

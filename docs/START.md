@@ -32,7 +32,7 @@ Run `screenlab doctor` at the project root. It reads a literal appId from capaci
 With both Capacitor platforms synced and your dev server already running, use its actual loopback URL.
 
 ```sh
-screenlab dev ios android web --live-url http://127.0.0.1:5173
+screenlab dev ios android web --allow-multiple --live-url http://127.0.0.1:5173
 ```
 
 The native builds start sequentially to reduce peak load. Each simulator can still cause a CPU spike during boot. Omit a platform to reduce load. Without a URL, adding web starts the detected web script. For a prebuilt Simulator app, add `--install ./build/App.app`. Android still builds from its synced project. To use one web viewport, pass a `--journey` file containing `{"screens":[{"id":"phone","width":390,"height":844}]}`.

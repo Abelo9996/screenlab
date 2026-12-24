@@ -164,12 +164,23 @@ test('Android refreshes moving bounds and presses only the newest stable ref', a
 });
 test('combined dev plans and shutdown check ownership and verify ADB disappearance', async () => {
   const { plan, platformOptions, stopDevices } = await import('../lib/dev.js');
-  assert.deepEqual(plan(['ios', 'android', 'web'], {}), { native: ['ios', 'android'], web: true });
+  assert.deepEqual(plan(['ios', 'android', 'web'], { 'allow-multiple': true }), {
+    native: ['ios', 'android'],
+    web: true,
+  });
   assert.throws(() => plan(['ios', 'ios'], {}));
-  const opts = { install: './Demo.app', app: 'org.example.ios', 'live-url': 'http://127.0.0.1:5173' };
+  const opts = {
+    'allow-multiple': true,
+    install: './Demo.app',
+    app: 'org.example.ios',
+    'live-url': 'http://127.0.0.1:5173',
+  };
   const { native } = plan(['ios', 'android', 'web'], opts);
   assert.equal(platformOptions('ios', native, opts).install, opts.install);
-  assert.deepEqual(platformOptions('android', native, opts), { 'live-url': opts['live-url'] });
+  assert.deepEqual(platformOptions('android', native, opts), {
+    'allow-multiple': true,
+    'live-url': opts['live-url'],
+  });
   assert.throws(() => plan(native, { install: './Demo.apk' }));
   let running = true,
     name = 'Other';

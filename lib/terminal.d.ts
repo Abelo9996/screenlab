@@ -5,10 +5,19 @@ export type Step = {
   target?: string;
   unit?: 'fraction';
   clear?: boolean;
+  paste?: boolean;
   index?: number;
   iosPoint?: { x: number; y: number };
   exclude?: Array<'ios' | 'android'>;
 } & (
+  | {
+      action: 'permission';
+      target: string;
+      text: 'microphone' | 'camera';
+      value: 'grant' | 'deny' | 'reset';
+    }
+  | ({ action: 'pick' | 'file' | 'dialog'; target: string; value?: string } & Locator)
+  | ({ action: 'date'; target: string; value: string } & Locator)
   | ({ action: 'click' } & Locator)
   | ({ action: 'expect'; value?: string } & Locator)
   | ({ action: 'fill'; value: string; cursorFallback?: boolean } & Locator)
@@ -106,7 +115,34 @@ export interface Measurement {
   }>;
   suspects: Array<{ selector: string; overflow: number; top: number }>;
 }
+export type Environment = {
+  device: string;
+  model: string;
+  os: string;
+  theme: string;
+  textSize: string;
+  motion: string;
+  graphics: string;
+  load: { average: number; cores: number; overloaded: boolean };
+};
+type Permission = {
+  name: string;
+  requested: string;
+  state: string;
+  verified: true;
+  enforcement?: 'not testable here';
+};
+type Check = {
+  step?: number;
+  action: string;
+  environment?: Environment;
+  warning?: string;
+  permission?: Permission;
+  inputMethod?: string;
+};
 export interface Capture {
+  environment?: Environment;
+  settled?: boolean;
   coordinateUnit?: 'points' | 'pixels' | 'css-pixels';
   paused?: boolean;
   changed?: boolean;
@@ -148,6 +184,11 @@ export interface Capture {
 }
 type Edge = { last: number; first: number; overflow: boolean };
 type Outcome = {
+  status?: 'not testable here';
+  environment?: Environment;
+  warning?: string;
+  permission?: Permission;
+  inputMethod?: string;
   blockedBy?: number;
   paused?: boolean;
   changed?: boolean;
@@ -166,6 +207,12 @@ export interface Poll {
   phase?: string;
 }
 export interface State extends Poll {
+  coverage: Array<{
+    id: string;
+    environment?: Environment;
+    checked: Check[];
+    unchecked: (Check & { reason: string })[];
+  }>;
   paused?: string[];
   operation?: { op: 'act' | 'pause' | 'refresh' | 'recover'; step: number; events: Outcome[] };
   rect?: { x: number; y: number; width: number; height: number; units: 'CSS pixels' };
@@ -217,6 +264,7 @@ export function connectLab(options?: { port?: number }): Connection;
 export function createWorkspace(options?: {
   engine?: Engine;
   native?: string[];
+  allowMultiple?: boolean;
   maxSteps?: number;
   port?: number;
 }): Promise<Workspace>;

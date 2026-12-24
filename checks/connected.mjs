@@ -59,30 +59,40 @@ try {
     const res = await fetch(url + '/api', {
       method: 'POST',
       headers: { origin: url, 'x-screenlab': '1' },
-      body: JSON.stringify({ op: 'stream', target: platform }),
+      body: JSON.stringify({ op: 'live' }),
       signal: AbortSignal.any([abort.signal, AbortSignal.timeout(60000)]),
     });
     assert.ok(res.ok);
     const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
     let buf = '';
-    const read = async () => {
-      while (!buf.includes('\n')) {
-        const part = await reader.read();
-        assert.ok(!part.done, 'Video stopped before a frame arrived');
-        buf += part.value;
+    const read = async (expected) => {
+      const remaining = new Set(expected);
+      while (remaining.size) {
+        while (!buf.includes('\n')) {
+          const part = await reader.read();
+          assert.ok(!part.done, 'Video stopped before a frame arrived');
+          buf += part.value;
+        }
+        const i = buf.indexOf('\n');
+        const frame = JSON.parse(buf.slice(0, i));
+        buf = buf.slice(i + 1);
+        if (frame.e !== 'frame' || !remaining.has(frame.id)) continue;
+        const bytes = Buffer.from(frame.data, 'base64');
+        if (frame.kind === 'h264') {
+          assert.equal(frame.id, 'android');
+          assert.ok(bytes.length > 5 && bytes.readUInt32BE(0) === 1);
+        } else if (frame.kind === 'png') {
+          assert.equal(bytes.toString('ascii', 1, 4), 'PNG');
+        } else {
+          assert.equal(frame.kind, 'jpeg');
+          assert.equal(bytes.readUInt16BE(0), 0xffd8);
+          assert.equal(bytes.readUInt16BE(bytes.length - 2), 0xffd9);
+        }
+        console.log('Video frame', frame.id, frame.kind, bytes.length);
+        remaining.delete(frame.id);
       }
-      const i = buf.indexOf('\n'),
-        jpeg = Buffer.from(buf.slice(0, i), 'base64');
-      buf = buf.slice(i + 1);
-      if (platform === 'android') assert.equal(jpeg.toString('ascii', 1, 4), 'PNG');
-      else {
-        assert.equal(jpeg.readUInt16BE(0), 0xffd8);
-        assert.equal(jpeg.readUInt16BE(jpeg.length - 2), 0xffd9);
-      }
-      console.log('Video frame bytes', jpeg.length);
-      return jpeg;
     };
-    const initial = read();
+    const initial = read(['web', platform]);
     initial.catch(() => {});
     await wait(2500);
     const result = await lab.run({
@@ -96,7 +106,7 @@ try {
     assert.ifError(result.cards[1].error);
     assert.equal(result.cards[0].image === state.cards[0].image, true);
     await initial;
-    await read();
+    await read([platform]);
   } finally {
     abort.abort();
   }

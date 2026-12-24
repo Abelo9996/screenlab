@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         platform: ${{ fromJSON(inputs.platform == 'ios' && '["ios"]' || inputs.platform == 'android' && '["android"]' || '["ios","android"]') }}
-    runs-on: ${{ matrix.platform == 'ios' && 'macos-15' || 'ubuntu-latest' }}
+    runs-on: ${{ matrix.platform == 'ios' && 'macos-26' || 'ubuntu-latest' }}
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -37,6 +37,7 @@ jobs:
           sudo setfacl -m u:"$USER":rw /dev/kvm
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
           image='system-images;android-34;google_apis;x86_64'
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           sdkmanager "emulator" "$image"
           export ANDROID_USER_HOME="$HOME/.android"
           export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
@@ -64,6 +65,9 @@ jobs:
       - name: Check live appearance changes in iOS Settings
         if: matrix.platform == 'ios'
         run: node checks/ios-preview.mjs
+      - name: Compare microphone requests with the app's permission state
+        if: always() && matrix.platform == 'ios' && env.TEST_DEVICE != ''
+        run: bash checks/permission-probe.sh
       - name: Launch, inspect and navigate Settings
         if: matrix.platform == 'android'
         run: node checks/native.mjs ${{ matrix.platform }}
@@ -81,9 +85,10 @@ jobs:
           cd "$RUNNER_TEMP/walk"
           npm init -y
           npm install @capacitor/cli@8 @capacitor/core@8 @capacitor/android@8
-          echo '<html><head><meta name="viewport" content="width=device-width"></head><body style="padding:80px 20px;height:240vh"><input aria-label="Name" placeholder="Name"><button id="join">Join</button><button onclick="this.textContent=&quot;Wrong&quot;">Plan</button><button onclick="this.textContent=&quot;Second&quot;">Plan</button><button style="position:fixed;bottom:40px;left:24px;height:56px" onclick="this.textContent=document.documentElement.scrollTop+document.body.scrollTop+window.scrollY>0?&quot;Opened&quot;:&quot;No scroll&quot;">Library</button></body></html>' > www/index.html
+          cp "$GITHUB_WORKSPACE/checks/android-form.html" www/index.html
           npx cap init Walk org.example.walk --web-dir www
           npx cap add android
+          sed -i '/<\/manifest>/i \    <uses-permission android:name="android.permission.RECORD_AUDIO" />' android/app/src/main/AndroidManifest.xml
           node "$GITHUB_WORKSPACE/checks/android-hybrid.mjs"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()

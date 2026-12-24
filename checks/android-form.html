@@ -1,0 +1,19 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<style>
+  body { padding: 80px 20px; height: 240vh; }
+  .fixed { position: fixed; bottom: 40px; left: 24px; height: 56px; }
+  #form { left: 116px; }
+  section > * { display: block; min-height: 56px; font-size: 18px; }
+</style>
+<input aria-label="Name" placeholder="Name"><button id="join">Join</button>
+<button onclick="this.textContent='Wrong'">Plan</button>
+<button onclick="this.textContent='Second'">Plan</button>
+<button class="fixed" onclick="this.textContent=window.scrollY>0?'Opened':'No scroll'">Library</button>
+<button class="fixed" id="form" onclick="document.querySelector('section').hidden=false;window.scrollTo(0,0)">Form</button>
+<section hidden>
+  <select><option>Daily</option><option>Monthly</option></select>
+  <input placeholder="Visit date">
+  <input placeholder="City">
+</section>

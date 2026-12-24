@@ -30,6 +30,19 @@ async function check(req, name) {
 }
 try {
   const initial = await check({ op: 'open', flow: {} }, 'open');
+  console.log('Capture conditions', initial.environment, initial.warning);
+  assert.ok(initial.environment?.model && initial.environment.model !== 'unknown');
+  if (platform === 'android' && process.env.GITHUB_ACTIONS) {
+    assert.equal(initial.environment.graphics, 'software');
+    assert.match(initial.warning, /software graphics/i);
+    for (const value of ['reduce-motion', 'normal-motion']) {
+      const card = await check(
+        { op: 'act', step: { action: 'simulate', target: 'android', value } },
+        value,
+      );
+      assert.equal(card.environment.motion, value === 'reduce-motion' ? 'reduced' : 'normal');
+    }
+  }
   if (platform === 'ios') {
     const samples = [];
     for (let i = 0; i < 5; i++) {
